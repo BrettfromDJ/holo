@@ -158,7 +158,7 @@ struct CollectionView: View {
                     LoadingPlaceholder(layout: .collection)
                 case let .failed(message):
                     VStack(spacing: 12) {
-                        Text("Couldn't load your collection").font(.geist(17, .semibold))
+                        Text("Couldn't load your portfolio").font(.geist(17, .semibold))
                         Text(message).font(.geist(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                         Button("Try again") { Task { await reload() } }.buttonStyle(Button3D(kind: .dark, fullWidth: false))
                     }
@@ -193,7 +193,7 @@ struct CollectionView: View {
                                         Task { await groupRun { try await groups.removeShelf(id) } }
                                     }
                                 } message: {
-                                    Text("The list goes; its cards stay in your\u{00A0}collection.")
+                                    Text("The list goes; its cards stay in your\u{00A0}portfolio.")
                                 }
                             }
                             if pullsOnly {
@@ -291,10 +291,10 @@ struct CollectionView: View {
             .sheet(item: $whatIf) { h in SellCalculatorSheet(holding: h) }
             .sheet(item: $removing) { h in RemoveSheet(holding: h) }
             .sheet(item: $editingDetails) { h in EditDetailsSheet(holding: h) }
-            .alert("Delete this from your collection?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+            .alert("Delete this from your portfolio?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                                 presenting: deleting) { h in
                 Button("Cancel", role: .cancel) {}
-                Button("Delete from collection", role: .destructive) {
+                Button("Delete from portfolio", role: .destructive) {
                     Task { await groupRun { try await store.deleteCopy(h.identity) } }
                 }
             } message: { _ in
@@ -1101,14 +1101,14 @@ struct ManageGroupsSheet: View {
                         row(shelf.name, sub: "\(shelf.product_ids.count) item\(shelf.product_ids.count == 1 ? "" : "s")", kind: .shelf, id: shelf.id)
                     }
                     newRow("New list", kind: .shelf)
-                } header: { sectionTitle("Lists") } footer: { sectionNote("Your own lists, like Grails or For sale at the show. Deleting a list keeps its cards in your collection.") }
+                } header: { sectionTitle("Lists") } footer: { sectionNote("Your own lists, like Grails or For sale at the show. Deleting a list keeps its cards in your portfolio.") }
                 Section {
                     if groups.portfolios.isEmpty { Text("No portfolios yet.").foregroundStyle(Theme.muted) }
                     ForEach(groups.portfolios) { p in
                         row(p.name, sub: nil, kind: .portfolio, id: p.id)
                     }
                     newRow("New portfolio", kind: .portfolio)
-                } header: { sectionTitle("Portfolios") } footer: { sectionNote("Separate collections with their own totals. Deleting one moves its cards back to Main.") }
+                } header: { sectionTitle("Portfolios") } footer: { sectionNote("Separate portfolios with their own totals. Deleting one moves its cards back to Main.") }
                 if let error { Section { Text(error).foregroundStyle(Theme.down) } }
             }
             .navigationTitle("Lists and portfolios")
@@ -1128,7 +1128,7 @@ struct ManageGroupsSheet: View {
                 Button("Cancel", role: .cancel) { deleting = nil }
                 Button("Delete", role: .destructive) { confirmDelete() }
             } message: {
-                Text(deleting?.kind == .shelf ? "The list goes; its cards stay in your collection." : "The portfolio goes; its cards move back to Main.")
+                Text(deleting?.kind == .shelf ? "The list goes; its cards stay in your portfolio." : "The portfolio goes; its cards move back to Main.")
             }
         }
         .presentationDetents([.medium, .fraction(0.93)])

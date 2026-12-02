@@ -69,7 +69,7 @@ struct SettingsView: View {
                         .padding(.vertical, 2)
                     } else {
                         // Trying the demo without an account.
-                        Text("You're looking at a demo. Sign in to track your own\u{00A0}collection.").foregroundStyle(Theme.muted)
+                        Text("You're looking at a demo. Sign in to track your own\u{00A0}portfolio.").foregroundStyle(Theme.muted)
                         Button { Onboarding.shared.tryingDemo = false } label: { iconRow("person.crop.circle.badge.plus", Theme.lime, "Sign in") }
                     }
                 } header: {
@@ -112,7 +112,7 @@ struct SettingsView: View {
                     }
                     notifyToggle("target", Theme.lime, "Price targets", "A card you watch hits your target price", \.priceTargets)
                     notifyToggle("chart.line.uptrend.xyaxis", Theme.blue, "Big moves", "One of your cards moves 15% in a day", \.bigMoves)
-                    notifyToggle("flag.checkered", Theme.purple, "Milestones", "Your collection passes a new high, or a card doubles", \.milestones)
+                    notifyToggle("flag.checkered", Theme.purple, "Milestones", "Your portfolio passes a new high, or a card doubles", \.milestones)
                     notifyToggle("square.grid.3x3.fill", Theme.lime, "Sets nearly done", "Sundays, when a set is 1 to 5 cards from finished", \.nearlyDone)
                     notifyToggle("calendar", Theme.blue, "Weekly recap", "Sundays at 6pm, your week in Corodex", \.weeklyRecap)
                     if notifyStatus == .authorized || notifyStatus == .provisional {
@@ -139,10 +139,10 @@ struct SettingsView: View {
                         iconRow("square.and.arrow.up", Theme.lime, "Export your data", chevron: false)
                     }
                     if signedIn && store.demo == nil {
-                        Button { sharing = true } label: { iconRow("link", Theme.blue, "Share your collection") }
+                        Button { sharing = true } label: { iconRow("link", Theme.blue, "Share your portfolio") }
                     }
                 } header: {
-                    SectionTitle("Collection")
+                    SectionTitle("Portfolio")
                 } footer: {
                     SectionNote("Export saves everything as a file, the same as the website's export. Share makes a read-only link you can turn off any time.")
                 }
@@ -151,7 +151,7 @@ struct SettingsView: View {
                     HStack(spacing: 12) {
                         tile("photo.stack", Theme.purple)
                         Picker(selection: $demo) {
-                            Text("My collection").tag(DemoKind?.none)
+                            Text("My portfolio").tag(DemoKind?.none)
                             ForEach(DemoKind.allCases) { kind in Text("Demo: \(kind.title)").tag(DemoKind?.some(kind)) }
                         } label: { Text("Show").foregroundStyle(.white) }
                         .tint(Theme.muted)
@@ -174,9 +174,9 @@ struct SettingsView: View {
                         }
                     }
                 } header: {
-                    SectionTitle("Demo collection")
+                    SectionTitle("Demo portfolio")
                 } footer: {
-                    SectionNote("A made-up collection to try things with: sealed only, singles only, singles with graded slabs, or a mix. Nothing in a demo is saved.")
+                    SectionNote("A made-up portfolio to try things with: sealed only, singles only, singles with graded slabs, or a mix. Nothing in a demo is saved.")
                 }
                 .listRowBackground(rowFill)
                 Section {
@@ -188,7 +188,7 @@ struct SettingsView: View {
                 } header: {
                     SectionTitle("Help")
                 } footer: {
-                    SectionNote("Your collection syncs with the website.")
+                    SectionNote("Your portfolio syncs with the website.")
                 }
                 .listRowBackground(rowFill)
                 Section {
@@ -292,7 +292,7 @@ struct SettingsView: View {
                 Button("Cancel", role: .cancel) {}
                 Button("Delete everything", role: .destructive) { Task { await deleteAccount() } }
             } message: {
-                Text("This permanently removes your account and everything in it: your collection, lists, deals and settings, on the app and the website. It can't be undone. Export your data first if you want a\u{00A0}copy.")
+                Text("This permanently removes your account and everything in it: your portfolio, lists, deals and settings, on the app and the website. It can't be undone. Export your data first if you want a\u{00A0}copy.")
             }
         }
     }
@@ -440,7 +440,7 @@ private struct NumbersExplained: View {
                 explainer("What you paid", "is the price plus your share of shipping, fees and tax. When you sell, the oldest copies count as sold first.")
                 explainer("Gain", "is what something is worth now minus what you paid. Cards with no market price are left out, not counted as $0.")
                 explainer("Today's change", "only counts price moves on things you already owned yesterday. Buying a $1,000 box adds $1,000 of value, not $1,000 of gain.")
-                explainer("Market-only return", "is how prices moved, leaving out when you bought and sold, so adding to or selling from your collection doesn't skew it.")
+                explainer("Market-only return", "is how prices moved, leaving out when you bought and sold, so adding to or selling from your portfolio doesn't skew it.")
                 explainer("Realized", "is profit from things you've sold. Sales & taxes in Analytics shows each sale.")
             }
         }
@@ -488,7 +488,7 @@ private struct ShareCollectionSheet: View {
                 if let error { Section { Text(error).foregroundStyle(Theme.muted) } }
             }
             .scrollContentBackground(.hidden)
-            .navigationTitle("Share your collection")
+            .navigationTitle("Share your portfolio")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .task { await load() }

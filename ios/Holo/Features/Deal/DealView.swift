@@ -512,7 +512,7 @@ struct DealView: View {
             main.append(SheetAction(title: "One fewer", subtitle: "\(item.qty) now", icon: "minus") { var c = item; c.qty -= 1; replace(c) })
         }
         if incoming && !item.isCustom {
-            main.append(SheetAction(title: tracked ? "Don't add to collection" : "Add to collection", icon: tracked ? "minus.circle" : "plus.circle") {
+            main.append(SheetAction(title: tracked ? "Don't add to portfolio" : "Add to portfolio", icon: tracked ? "minus.circle" : "plus.circle") {
                 var c = item
                 c.track = !tracked
                 replace(c)
@@ -824,7 +824,7 @@ struct DealView: View {
             } else {
                 HStack(spacing: 8) {
                     Button { picking = side } label: {
-                        Label(incoming ? "Add" : "Add from collection", systemImage: "plus")
+                        Label(incoming ? "Add" : "Add from portfolio", systemImage: "plus")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(Button3D(kind: .dark, fullWidth: true, height: 46))
@@ -984,7 +984,7 @@ enum DealTerm: String {
         case .offer: return "What the vendor is paying for your cards, as a share of their market price. Cash offers are usually lower than trade-in credit."
         case .charge: return "What the vendor is charging for their cards, as a share of market. Over 100% means you pay above market."
         case .market: return "What the cards are worth at today's market prices."
-        case .paid: return "What you paid for the cards you're selling, from your collection's records (or what you typed in)."
+        case .paid: return "What you paid for the cards you're selling, from your portfolio's records (or what you typed in)."
         case .gain: return "On a buy: what the cards are worth at market, minus what you pay; what you'd make reselling them at market. On a sale: what you sell for, minus what you paid."
         }
     }
@@ -1601,7 +1601,7 @@ private struct DealItemCard: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: tracked ? "checkmark" : "plus").font(.system(size: 10, weight: .semibold))
-                Text(tracked ? "Adding to collection" : "Add to collection")
+                Text(tracked ? "Adding to portfolio" : "Add to portfolio")
             }
             .font(.geist(12, .medium))
             .foregroundStyle(tracked ? accent : Theme.muted)
@@ -1611,7 +1611,7 @@ private struct DealItemCard: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Add to collection")
+        .accessibilityLabel("Add to portfolio")
         .accessibilityValue(tracked ? "On" : "Off")
         .accessibilityAddTraits(.isToggle)
     }
@@ -1622,7 +1622,7 @@ private struct DealItemCard: View {
             tag("Custom · not tracked", icon: "square.and.pencil")
         } else if incoming {
             Toggle(isOn: Binding(get: { tracked }, set: { on in change { $0.track = on } })) {
-                Text("Add to collection").font(.geist(12, .medium)).foregroundStyle(tracked ? .white : Theme.muted)
+                Text("Add to portfolio").font(.geist(12, .medium)).foregroundStyle(tracked ? .white : Theme.muted)
             }
             .toggleStyle(.switch)
             .controlSize(.mini)
@@ -1824,7 +1824,7 @@ private struct TradeSlots: View {
                 }
             }
             Button(action: onSearch) {
-                Text(incoming ? "Tap to scan, or search for a card" : "Tap to scan, or pick from your collection")
+                Text(incoming ? "Tap to scan, or search for a card" : "Tap to scan, or pick from your portfolio")
                     .font(.geist(13, .medium)).foregroundStyle(Theme.muted)
             }
             .buttonStyle(.plain)
@@ -1867,7 +1867,7 @@ private struct DealEmptySide: View {
             .buttonStyle(.plain)
             .padding(.top, 6)
             Button(action: onSearch) {
-                Text(incoming ? "or search for a card" : "or pick from your collection").font(.geist(14, .medium)).foregroundStyle(Theme.muted)
+                Text(incoming ? "or search for a card" : "or pick from your portfolio").font(.geist(14, .medium)).foregroundStyle(Theme.muted)
             }
             .buttonStyle(.plain)
         }
@@ -1975,8 +1975,8 @@ private struct DealRow: View {
         } else {
             parts.append("No market price")
         }
-        if incoming, !item.isCustom, !tracked { parts.append("not adding to collection") }
-        if !incoming, item.holdingKey == nil, !item.isCustom { parts.append("not in your collection") }
+        if incoming, !item.isCustom, !tracked { parts.append("not adding to portfolio") }
+        if !incoming, item.holdingKey == nil, !item.isCustom { parts.append("not in your portfolio") }
         if let cost, (unit.map { $0 * Double(item.qty) } ?? 0) - cost >= -0.005 { parts.append("paid \(Format.money(cost))") }
         return parts.joined(separator: " · ")
     }

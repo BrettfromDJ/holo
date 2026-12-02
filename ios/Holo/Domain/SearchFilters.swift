@@ -3,7 +3,7 @@ import Foundation
 /// Filters and sort for catalog search results, like the website's Explore search.
 struct SearchFilters: Equatable {
     enum Kind: String, CaseIterable { case all = "Cards and sealed", single = "Cards only", sealed = "Sealed only" }
-    enum Owned: String, CaseIterable { case any = "Owned or not", owned = "In my collection", notOwned = "Not in my collection" }
+    enum Owned: String, CaseIterable { case any = "Owned or not", owned = "In my portfolio", notOwned = "Not in my portfolio" }
     enum Sort: String, CaseIterable { case match = "Best match", priceDesc = "Price: high to low", priceAsc = "Price: low to high", name = "Name", newest = "Newest set" }
 
     var kind = Kind.all

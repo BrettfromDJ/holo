@@ -109,9 +109,9 @@ struct HoldingSheet: View {
                 Task { await groupRun { _ = try await groups.createShelf(value, productIds: [identity.productId]) } }
             }
         }
-        .alert("Delete this from your collection?", isPresented: $confirmDelete) {
+        .alert("Delete this from your portfolio?", isPresented: $confirmDelete) {
             Button("Cancel", role: .cancel) {}
-            Button("Delete from collection", role: .destructive) {
+            Button("Delete from portfolio", role: .destructive) {
                 Task {
                     do {
                         try await store.deleteCopy(identity)
@@ -722,7 +722,7 @@ struct RemoveSheet: View {
                     }
                     DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)
                 } footer: {
-                    Text("What you paid for \(quantity == 1 ? "it" : "them") is written off, so it shows as a loss in your gains. To erase it as if you never had it, use Delete from collection instead.").font(.geist(13)).foregroundStyle(Theme.muted)
+                    Text("What you paid for \(quantity == 1 ? "it" : "them") is written off, so it shows as a loss in your gains. To erase it as if you never had it, use Delete from portfolio instead.").font(.geist(13)).foregroundStyle(Theme.muted)
                 }
                 if let error { Section { Text(error).foregroundStyle(Theme.down) } }
             }

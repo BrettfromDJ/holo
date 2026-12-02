@@ -26,7 +26,7 @@ final class ScreenshotTests: XCTestCase {
         app.launch()
         sleep(5)
         save(app.screenshot(), "return-home-0-before")
-        app.buttons["Collection"].firstMatch.tap()
+        app.buttons["Portfolio"].firstMatch.tap()
         sleep(2)
         app.buttons["Overview"].firstMatch.tap()
         sleep(3)
@@ -49,7 +49,7 @@ final class ScreenshotTests: XCTestCase {
         app.launchArguments = ["-HoloDemo", "-HoloTab", "collection"]
         app.launch()
         sleep(4)
-        app.buttons["Add to Collection"].firstMatch.tap()
+        app.buttons["Add to Portfolio"].firstMatch.tap()
         sleep(2)
         save(app.screenshot(), "add-menu-0")
     }

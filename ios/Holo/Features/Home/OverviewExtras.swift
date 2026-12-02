@@ -13,7 +13,7 @@ struct PinnedWorth: View {
         let tint = Theme.tone(dayChange)
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                MonoLabel(text: "Your collection")
+                MonoLabel(text: "Your portfolio")
                 Text(Format.money(value))
                     .font(.display(22)).tracking(-0.6)
                     .monospacedDigit()

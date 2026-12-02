@@ -592,7 +592,7 @@ private struct ScanTray: View {
             Button("Cancel", role: .cancel) {}
             Button("Clear", role: .destructive) { Haptics.remove(); withAnimation(.snappy) { for e in model.entries { model.remove(e.id) } } }
         } message: {
-            Text("Nothing has been added to your collection\u{00A0}yet.")
+            Text("Nothing has been added to your portfolio\u{00A0}yet.")
         }
     }
 

@@ -60,7 +60,7 @@ struct DealPickerSheet: View {
             List { Group {
                 // Coming in is the customer's cards, so only going out lists your inventory.
                 if side == .outgoing {
-                Section("Your collection") {
+                Section("Your portfolio") {
                     if owned.isEmpty { Text("Nothing matches.").foregroundStyle(Theme.muted) }
                     ForEach(owned) { h in
                         let on = onDeal(holdingKey(h))
@@ -127,7 +127,7 @@ struct DealPickerSheet: View {
                         if side == .outgoing { Text("Not in Corodex") }
                     } footer: {
                         if side == .outgoing {
-                            Text("Something you have that isn't in your collection yet. Add what you paid on the deal and it's recorded properly; otherwise it's counted in the deal but not\u{00A0}tracked.")
+                            Text("Something you have that isn't in your portfolio yet. Add what you paid on the deal and it's recorded properly; otherwise it's counted in the deal but not\u{00A0}tracked.")
                                 .font(.geist(13)).foregroundStyle(Theme.muted)
                         }
                     }
@@ -166,8 +166,8 @@ struct DealPickerSheet: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 // The title and Done in the sheet (no bar), then the search across the full width.
                 VStack(spacing: 14) {
-                    SheetHeader(title: side == .incoming ? "Add cards" : "Add from your collection") { dismiss() }
-                    HoloSearchField(text: $query, prompt: side == .incoming ? "Search any card or product" : "Search your collection or any card",
+                    SheetHeader(title: side == .incoming ? "Add cards" : "Add from your portfolio") { dismiss() }
+                    HoloSearchField(text: $query, prompt: side == .incoming ? "Search any card or product" : "Search your portfolio or any card",
                                     focus: $focused, loading: searching, scan: onScan.map { SearchScan(action: $0) })
                 }
                 .padding(.horizontal, 16)
@@ -297,7 +297,7 @@ private struct CustomItemSheet: View {
                     MoneyField(title: "Price each", text: $price, hint: "0.00")
                     Stepper("Quantity: \(qty)", value: $qty, in: 1...999)
                 } footer: {
-                    Text("For things that aren't in the catalog. Counted in the deal, not tracked in your\u{00A0}collection.").font(.geist(13)).foregroundStyle(Theme.muted)
+                    Text("For things that aren't in the catalog. Counted in the deal, not tracked in your\u{00A0}portfolio.").font(.geist(13)).foregroundStyle(Theme.muted)
                 }
             }
             .scrollContentBackground(.hidden)
@@ -337,12 +337,12 @@ struct DealRatesSheet: View {
                         ? "Your own buy and sell rates, with your profit on every deal."
                         : "At a vendor's table: what they offer and charge, against market.")
                 }
-                group("Your collection") {
+                group("Your portfolio") {
                     SheetPanel {
                         toggleRow("Add what comes in", "You can still switch any single card on the deal.",
                                   Binding(get: { rates.addsIncoming }, set: { rates.addIncoming = $0 }))
                         SheetDivider()
-                        toggleRow("Ask what I paid", "For cards going out that aren't in your collection.",
+                        toggleRow("Ask what I paid", "For cards going out that aren't in your portfolio.",
                                   Binding(get: { rates.asksCost }, set: { rates.askCost = $0 }))
                     }
                 }
@@ -548,14 +548,14 @@ struct DealCloseSheet: View {
                         if !deal.outgoing.isEmpty { sideRow(.outgoing, deal.outgoing, t.outValue) }
                         let fx = deals.effects(deal)
                         Label {
-                            Text([fx.adds > 0 ? "Adds \(fx.adds) to your collection" : nil,
+                            Text([fx.adds > 0 ? "Adds \(fx.adds) to your portfolio" : nil,
                                   fx.sells > 0 ? "sells \(fx.sells) from it" : nil,
                                   fx.untracked > 0 ? "\(fx.untracked) not tracked" : nil].compactMap { $0 }.joined(separator: " · ").capitalizedFirst)
                         } icon: { Image(systemName: "square.stack.3d.up") }
                         .font(.geist(14, .semibold)).foregroundStyle(.white)
                         Text(store.demo != nil
-                             ? "This is a demo collection: closing updates it on this phone only, and nothing is saved to your account."
-                             : "Sales and purchases are added to your collection, and the deal goes in your history.")
+                             ? "This is a demo portfolio: closing updates it on this phone only, and nothing is saved to your account."
+                             : "Sales and purchases are added to your portfolio, and the deal goes in your history.")
                             .font(.geist(13)).foregroundStyle(Theme.muted)
                         if let error {
                             Label(error, systemImage: "exclamationmark.triangle.fill")

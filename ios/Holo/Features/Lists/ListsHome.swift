@@ -463,7 +463,7 @@ struct ListDetailView: View {
                 }
             }
         } message: {
-            Text("The list goes, and its share link stops working. Your cards stay in your\u{00A0}collection.")
+            Text("The list goes, and its share link stops working. Your cards stay in your\u{00A0}portfolio.")
         }
         .sheet(isPresented: Binding(get: { pricing != nil }, set: { if !$0 { pricing = nil } })) {
             if let id = pricing {
@@ -496,7 +496,7 @@ struct ListDetailView: View {
                 .liquidGlass(in: Circle())
                 .padding(.bottom, 6)
             Text("Nothing on this list yet").font(.display(24)).tracking(-0.6).foregroundStyle(.white)
-            Text("Add cards from your collection or anywhere in the catalog. You don't have to own\u{00A0}them.")
+            Text("Add cards from your portfolio or anywhere in the catalog. You don't have to own\u{00A0}them.")
                 .font(.geist(15)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                 .frame(maxWidth: 300)
             Button { Haptics.tap(); adding = true } label: {
@@ -849,7 +849,7 @@ struct ListAddSheet: View {
                         }
                     }
                 }
-                Section("Your collection") {
+                Section("Your portfolio") {
                     if owned.isEmpty { Text("Nothing matches.").foregroundStyle(Theme.muted) }
                     ForEach(owned) { h in
                         Button { toggle(h.identity.productId) } label: {

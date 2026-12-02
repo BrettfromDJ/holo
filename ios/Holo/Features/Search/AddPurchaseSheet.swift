@@ -263,7 +263,7 @@ struct AddPurchaseSheet: View {
             } message: {
                 Text("This card goes into it.")
             }
-            .navigationTitle(onCollect == nil ? "Add to collection" : "This card's details")
+            .navigationTitle(onCollect == nil ? "Add to portfolio" : "This card's details")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

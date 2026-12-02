@@ -351,7 +351,7 @@ struct SearchScreen: View {
         let lastId = groups.last?.hits.last?.id
         // Your own copies first: instant, no waiting on the catalog.
         if !mineNow.isEmpty {
-            header("In your collection")
+            header("In your portfolio")
             // A sideways row of your copies, so they don't push the catalog results down.
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 12) {
@@ -626,7 +626,7 @@ private struct ResultRow: View, Equatable {
                     .background(Circle().fill(Theme.lime))
             }
             .buttonStyle(ShutterStyle())
-            .accessibilityLabel("Add \(hit.product.name) to your collection")
+            .accessibilityLabel("Add \(hit.product.name) to your portfolio")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)

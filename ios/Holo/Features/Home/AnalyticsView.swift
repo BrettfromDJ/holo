@@ -879,7 +879,7 @@ private struct AdvancedStats: View {
                 VStack(spacing: 12) {
                     ReturnVsTime(points: points)
                     row("Up days", risk.upDays.map { "\(Int(($0 * 100).rounded()))%" } ?? "—",
-                        "The share of days your collection's market value went up.")
+                        "The share of days your portfolio's market value went up.")
                     row("Volatility", risk.volatility.map { "\(Int(($0 * 100).rounded()))%" } ?? "—",
                         "How much the value swings, scaled to a year. Higher means bumpier.")
                 }

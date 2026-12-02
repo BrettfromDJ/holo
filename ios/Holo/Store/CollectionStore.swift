@@ -1084,7 +1084,7 @@ final class CollectionStore {
             try await log(identity: t.identity, type: "correction", date: t.date, quantity: 0, unitPrice: 0, correctsId: t.id)
         }
         recompute()
-        Router.shared.undo = UndoItem(message: "Deleted from your collection") { [weak self] in
+        Router.shared.undo = UndoItem(message: "Deleted from your portfolio") { [weak self] in
             guard let self else { return }
             for t in live {
                 try? await self.log(identity: t.identity, type: "correction", date: t.date, quantity: t.quantity, unitPrice: t.unitPrice,

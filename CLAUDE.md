@@ -37,6 +37,8 @@ and say exactly what to run or click.
 
 ## Design rules (both platforms)
 
+- **"Portfolio", not "collection", in the app's words** (the owner's call, Dec 2026): the Collection tab reads Portfolio, and every on-screen "collection" became "portfolio" ("Your portfolio's worth", "Add to Portfolio", Demo portfolio…). Code names (`CollectionView`, `.collection` tab, `collection-mode`) and sealed product names ("Ultra Premium Collection", Celebrations "Classic Collection") are unchanged. Named groups of cards are still portfolios too (Main, "All portfolios"). The website still says Collection.
+
 - **Fonts:** Geist (body), Geist SemiBold for headings and big numbers (`Font.display` in the
   app, `font-display` on the web), in sentence case with tight tracking (Anton caps are retired;
   never uppercase headings), Geist Mono (small caps labels). The app also bundles Roboto Mono.

@@ -146,7 +146,7 @@ struct ScanReviewSheet: View {
             Button {
                 Task { await add() }
             } label: {
-                Text(saving ? "Adding…" : "Add \(model.picks.count) to collection · \(Format.money(model.total))")
+                Text(saving ? "Adding…" : "Add \(model.picks.count) to portfolio · \(Format.money(model.total))")
             }
             .buttonStyle(LimeButtonStyle())
             .disabled(saving || model.picks.isEmpty)

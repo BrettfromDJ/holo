@@ -180,7 +180,7 @@ struct ValueLineHero<Line: View, Below: View>: View {
                     Sparkline(points: recent, color: change < 0 ? Theme.planPink : Theme.lime).frame(height: 54)
                     // Just the label: the value's change includes money you put in, so a figure
                     // here read as a second, different "return" beside the headline.
-                    MonoLabel(text: "Collection value · last 6 months")
+                    MonoLabel(text: "Portfolio value · last 6 months")
                 }
             }
             below

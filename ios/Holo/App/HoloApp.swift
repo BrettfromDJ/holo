@@ -311,7 +311,7 @@ struct MainTabView: View {
             HoloTabBar(
                 items: [
                     .init(tab: .home, title: "Home", icon: "house"),
-                    .init(tab: .collection, title: "Collection", icon: "square.grid.2x2"),
+                    .init(tab: .collection, title: "Portfolio", icon: "square.grid.2x2"),
                     .init(tab: .explore, title: "Explore", icon: "safari"),
                     .init(tab: .deal, title: "Deal", icon: "arrow.left.arrow.right", iconSize: 17),
                 ],
@@ -464,7 +464,7 @@ struct ScanTargetSheet: View {
             VStack(spacing: 8) {
                 row("Coming in", "Cards the customer hands you", icon: "arrow.down.left", tint: Theme.lime) { onPick(.incoming) }
                 row("Going out", "Cards you hand over", icon: "arrow.up.right", tint: Theme.planPink) { onPick(.outgoing) }
-                row("My collection", "Not part of the deal", icon: "square.grid.2x2", tint: .white) { onPick(nil) }
+                row("My portfolio", "Not part of the deal", icon: "square.grid.2x2", tint: .white) { onPick(nil) }
             }
         }
         .foregroundStyle(.white)

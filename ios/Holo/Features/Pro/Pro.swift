@@ -67,7 +67,7 @@ enum ProReason: String, Identifiable {
         case .scans: return "You've used this month's \(Pro.freeScansPerMonth) free scans"
         case .history: return "See the whole price history"
         case .ebay: return "See what it really sells for"
-        case .portfolios: return "Split your collection into portfolios"
+        case .portfolios: return "Split your cards into portfolios"
         case .shelves: return "Make as many lists as you like"
         case .grading: return "Know what to grade"
         case .analytics: return "See every gain and loss"
@@ -158,7 +158,7 @@ struct ProSheet: View {
                              note: "\(Format.money(Pro.yearly / 12)) a month", tag: "Save 33%")
                         plan(yearly: false, title: "Monthly", price: Format.money(Pro.monthly) + " a month", note: "Cancel any time", tag: nil)
                     }
-                    Text("Free stays free: your whole collection, prices, Home and Explore, \(Pro.freeScansPerMonth) scans a month, \(Pro.freeHistoryDays) days of price history, \(Pro.freeShelves) lists, \(Pro.freeAlerts) price alerts and \(Pro.freeMasterSets) master sets.".noWidow)
+                    Text("Free stays free: your whole portfolio, prices, Home and Explore, \(Pro.freeScansPerMonth) scans a month, \(Pro.freeHistoryDays) days of price history, \(Pro.freeShelves) lists, \(Pro.freeAlerts) price alerts and \(Pro.freeMasterSets) master sets.".noWidow)
                         .font(.geist(12)).foregroundStyle(Theme.subtle)
                         .fixedSize(horizontal: false, vertical: true)
                 }

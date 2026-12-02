@@ -54,7 +54,7 @@ struct HomeView: View {
                     LoadingPlaceholder(layout: .overview)
                 case let .failed(message):
                     VStack(spacing: 12) {
-                        Text("Couldn't load your collection").font(.geist(17, .semibold))
+                        Text("Couldn't load your portfolio").font(.geist(17, .semibold))
                         Text(message).font(.geist(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                         Button("Try again") { Task { await reload() } }.buttonStyle(Button3D(kind: .dark, fullWidth: false))
                     }
@@ -176,7 +176,7 @@ struct HomeView: View {
             .fullScreenCover(isPresented: $addSearch) { SearchScreen(mode: .add) }
             .fullScreenCover(isPresented: $recap) { WeeklyRecap(store: store) }
             // Tapped notifications open from the tab view (recap) and Home (Master Sets).
-            .confirmationDialog("Add to your collection", isPresented: $adding) {
+            .confirmationDialog("Add to your portfolio", isPresented: $adding) {
                 Button("Scan cards") { onScan() }
                 Button("Search and add") { addSearch = true }
             }
@@ -321,7 +321,7 @@ struct HomeView: View {
         if own > 0 { rows.append(("Your own values", Format.money(own))) }
         let unpriced = store.summary.unpriced
         if unpriced > 0 { rows.append(("Without a price", "\(unpriced) not counted")) }
-        return PriceInfo(title: "Your collection", value: store.summary.value, rows: rows,
+        return PriceInfo(title: "Your portfolio", value: store.summary.value, rows: rows,
                          note: "Market prices are TCGplayer's (PriceCharting where TCGplayer has none). Graded prices come from recent eBay sales of that grade, else PriceCharting, else the usual grade curve. Tap any card's price for its own source.")
     }
 
@@ -440,7 +440,7 @@ private struct Hero: View {
             VStack(spacing: 6) {
                 // Which portfolio the worth (and every number on Summary and Cards) covers.
                 PortfolioSwitcher().padding(.bottom, 6)
-                Text("Your collection's worth").font(.display(30)).tracking(-0.8).displayTrim(30)
+                Text("Your portfolio's worth").font(.display(30)).tracking(-0.8).displayTrim(30)
                 CountingText(value: s.value, format: { Format.money($0) })
                     .font(.display(66)).tracking(-2.6)
                     .monospacedDigit()
@@ -1056,7 +1056,7 @@ private struct StarCard: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
-                SkewTag(text: "Star of the collection", icon: "sparkles").padding(.top, 28)
+                SkewTag(text: "Star of the portfolio", icon: "sparkles").padding(.top, 28)
                 DisplayText(text: (holding.product?.name ?? ""), size: 30)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 16)
@@ -1466,7 +1466,7 @@ private struct MoversSection: View {
             group("Losers", down, tag: Theme.planPink, all: $allDown)
             if up.isEmpty && down.isEmpty {
                 // Prices update once a day; say so rather than leave the heading on its own.
-                Text(period == .day ? "Nothing moved since yesterday's prices. Try 7D or 30D." : "Nothing in your collection moved over this period.")
+                Text(period == .day ? "Nothing moved since yesterday's prices. Try 7D or 30D." : "Nothing in your portfolio moved over this period.")
                     .font(.geist(14)).foregroundStyle(Theme.muted)
             }
         }
@@ -1673,11 +1673,11 @@ enum Milestones {
     static func reached(summary: PortfolioSummary, holdings: [HoldingView]) -> [Milestone] {
         var out: [Milestone] = []
         for (i, step) in valueSteps.enumerated() where summary.value >= step {
-            out.append(Milestone(id: "value:\(Int(step))", title: "Your collection just passed \(Format.money(step).replacingOccurrences(of: ".00", with: ""))",
+            out.append(Milestone(id: "value:\(Int(step))", title: "Your portfolio just passed \(Format.money(step).replacingOccurrences(of: ".00", with: ""))",
                                  detail: "Now worth \(Format.money(summary.value)).", rank: 100 + i))
         }
         for (i, step) in itemSteps.enumerated() where summary.items >= step {
-            out.append(Milestone(id: "items:\(Int(step))", title: "\(Int(step)) items in your collection", detail: nil, rank: 50 + i))
+            out.append(Milestone(id: "items:\(Int(step))", title: "\(Int(step)) items in your portfolio", detail: nil, rank: 50 + i))
         }
         for h in holdings where !h.identity.isGraded {
             guard let r = h.gainRatio, let name = h.product?.name else { continue }
@@ -1755,7 +1755,7 @@ struct PlacesMenu: View {
     var go: (Place) -> Void
 
     private static let groups: [[(Place, String, String)]] = [
-        [(.collection, "Collection", "square.grid.2x2"), (.explore, "Explore", "safari"), (.deal, "Deal", "arrow.left.arrow.right")],
+        [(.collection, "Portfolio", "square.grid.2x2"), (.explore, "Explore", "safari"), (.deal, "Deal", "arrow.left.arrow.right")],
         [(.recap, "Your week", "play.fill"), (.analytics, "Analytics", "chart.xyaxis.line"), (.grading, "Grading", "checkmark.seal"), (.masterSets, "Master sets", "square.grid.3x3.fill"),
          (.activity, "Activity", "list.bullet.rectangle"), (.sales, "Sales & taxes", "doc.text"), (.lists, "Lists", "square.stack")],
         [(.account, "Account and settings", "gearshape")],

@@ -562,7 +562,7 @@ struct ProductDetailView: View {
         VStack(spacing: 10) {
             // The same lime button as Overview's, on its own. Adding to a deal, selling, What if,
             // watching, the wishlist, lists and portfolios are all in the ⋯ menu at the top right.
-            Button { adding = true } label: { Label(owned.isEmpty ? "Add to Collection" : "Add more", systemImage: "plus").lineLimit(1) }
+            Button { adding = true } label: { Label(owned.isEmpty ? "Add to Portfolio" : "Add more", systemImage: "plus").lineLimit(1) }
                 .buttonStyle(Button3D(kind: .lime, height: 48))
                 // No looping sheen or glow (like Overview's): the page should rest when still.
                 .environment(\.inGlassBar, true)
@@ -581,7 +581,7 @@ struct ProductDetailView: View {
                 Task { await run { _ = try await groups.createShelf(name, productIds: [productId]) } }
             }
         } message: {
-            Text("Lists group cards however you like: favorites, want lists, or cards to sell at a show. They show as filters on\u{00A0}Collection.")
+            Text("Lists group cards however you like: favorites, want lists, or cards to sell at a show. They show as filters on\u{00A0}Portfolio.")
         }
     }
 
@@ -594,7 +594,7 @@ struct ProductDetailView: View {
 
     private var moreActions: [[SheetAction]] {
         var out: [[SheetAction]] = []
-        var first = [SheetAction(title: owned.isEmpty ? "Add to collection" : "Add more", icon: "plus") { adding = true }]
+        var first = [SheetAction(title: owned.isEmpty ? "Add to portfolio" : "Add more", icon: "plus") { adding = true }]
         if deals.deal.kind != .empty, let product {
             let p = product, pr = printing, m = headline, o = owned, d = deals
             first.append(SheetAction(title: "Add to deal", icon: "arrow.left.arrow.right", children: [[

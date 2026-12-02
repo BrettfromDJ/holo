@@ -1519,7 +1519,7 @@ struct QuickActionsSheet: View {
         }
         return [
             [
-                SheetAction(title: "Add to collection", icon: "plus") {
+                SheetAction(title: "Add to portfolio", icon: "plus") {
                     // The card's page (where the purchase is filled in) needs the card on hand;
                     // it opens with the Add to collection form already up.
                     if store.products[id] == nil { store.seed(SearchHit(product: p)) }

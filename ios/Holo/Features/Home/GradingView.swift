@@ -424,7 +424,7 @@ struct SendSheet: View {
                 }
                 .frame(minHeight: 50)
             }
-            Text("It stays in your collection raw until it comes\u{00A0}back.").font(.geist(13)).foregroundStyle(Theme.muted)
+            Text("It stays in your portfolio raw until it comes\u{00A0}back.").font(.geist(13)).foregroundStyle(Theme.muted)
             SheetLimeButton(title: "Mark as sent") {
                 grading.send(holding, company: company, service: service, quantity: Double(quantity),
                              fee: MoneyField.value(fee) ?? grading.costs.fee, shipping: MoneyField.value(shipping) ?? grading.costs.shipping, date: Format.day(date))

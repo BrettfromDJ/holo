@@ -73,7 +73,7 @@ struct PullReveal: View {
                     pullFigures
                 } else {
                 VStack(spacing: 8) {
-                    MonoLabel(text: "Added to your collection")
+                    MonoLabel(text: "Added to your portfolio")
                     (Text(event.quantity > 1 ? "\(Int(event.quantity)) × " : "").foregroundColor(Theme.muted) + Text(event.product.name))
                         .font(.geist(22, .semibold)).multilineTextAlignment(.center).lineLimit(3)
                 }
@@ -81,7 +81,7 @@ struct PullReveal: View {
                 .opacity(risen ? 1 : 0).offset(y: risen ? 0 : 12)
 
                 VStack(spacing: 6) {
-                    Text("Collection value").font(.geist(12)).foregroundStyle(Theme.muted)
+                    Text("Portfolio value").font(.geist(12)).foregroundStyle(Theme.muted)
                     CountUp(value: shownValue)
                         .font(.display(52)).tracking(-2.1).monospacedDigit().foregroundStyle(Theme.lime).displayTrim(52)
                     if abs(added) >= 0.01 {
@@ -199,7 +199,7 @@ struct PullReveal: View {
             if best {
                 SkewTag(text: "Your best pull ever", icon: "crown.fill").padding(.top, 4)
             }
-            (Text("Collection now ").foregroundColor(Theme.muted) + Text(Format.money(after)).foregroundColor(.white))
+            (Text("Portfolio now ").foregroundColor(Theme.muted) + Text(Format.money(after)).foregroundColor(.white))
                 .font(.geist(13)).monospacedDigit().padding(.top, 6)
         }
         .padding(.top, 18)

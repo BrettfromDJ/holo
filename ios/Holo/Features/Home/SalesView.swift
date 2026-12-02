@@ -90,7 +90,7 @@ struct SalesView: View {
                 Task { try? await store.delete(t) }
             }
         } message: {
-            Text("The copies go back into your collection. The original stays in the\u{00A0}record.")
+            Text("The copies go back into your portfolio. The original stays in the\u{00A0}record.")
         }
         .alert("About these numbers", isPresented: $info) {
             Button("OK", role: .cancel) {}
