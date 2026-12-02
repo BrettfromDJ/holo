@@ -209,6 +209,9 @@ struct ArtistSpotlight: View {
                     NavigationLink(value: ArtistRoute(name: name)) { SpotlightLightLabel(text: "Every card they drew", icon: "paintbrush.pointed.fill") }
                         .buttonStyle(.plain)
                 }
+            } else {
+                // Something to appear while loading: an empty view never appears, so its task never ran.
+                Color.clear.frame(height: 1)
             }
         }
         // Only once it's near the screen (Home's list is lazy): one request to our own server.
@@ -239,6 +242,8 @@ struct SetSpotlight: View {
                     NavigationLink(value: set) { SpotlightLightLabel(text: "See the set", icon: "square.grid.2x2.fill") }
                         .buttonStyle(.plain)
                 }
+            } else {
+                Color.clear.frame(height: 1)
             }
         }
         .task(id: set.slug) {
