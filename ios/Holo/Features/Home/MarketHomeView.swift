@@ -471,7 +471,9 @@ struct MarketHomeView: View {
         let grail = cards.filter { ($0.market ?? 0) >= 50 }.max { ($0.market ?? 0) < ($1.market ?? 0) }
         var counts: [String: Int] = [:]
         for c in cards { if let a = c.product.artist, !a.isEmpty { counts[a, default: 0] += 1 } }
+        // (Demo cards carry no artist: demos show the Base Set illustrator.)
         let artist = counts.max { $0.value < $1.value || ($0.value == $1.value && $0.key > $1.key) }?.key ?? grail?.product.artist
+            ?? (Demo.isOn ? "Mitsuhiro Arita" : nil)
         let sealed = (index.bestSellers ?? []).first(where: fits) ?? (index.hotSealed ?? []).first(where: fits)
         return (grail, artist, sealed)
     }
@@ -481,8 +483,10 @@ struct MarketHomeView: View {
         // This open's set spotlight: a released Pokémon set with our own art, not the newest (it
         // has its own showcase), picked at random.
         if spotlitSet == nil {
-            let pool = recent.dropFirst().filter { $0.loaded && ($0.iconUrl ?? "").contains("/sets/pokemon") && $0.gameName.lowercased().hasPrefix("pok") }
-            spotlitSet = pool.randomElement()
+            let released = recent.dropFirst().filter { $0.loaded && $0.gameName.lowercased().hasPrefix("pok") }
+            // Our own art first; any Pokémon set with a banner if none has it.
+            let own = released.filter { ($0.iconUrl ?? "").contains("/sets/pokemon") }
+            spotlitSet = (own.isEmpty ? released.filter { $0.iconUrl != nil || $0.imageUrl != nil } : own).randomElement()
         }
         guard let newest = recent.first(where: { $0.loaded }) ?? recent.first else { return }
         let detail = Demo.isOn ? DemoData.exploreSet(newest.slug) : try? await Backend.shared.api.exploreSet(newest.slug)

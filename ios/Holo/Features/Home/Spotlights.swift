@@ -216,7 +216,8 @@ struct ArtistSpotlight: View {
         }
         // Only once it's near the screen (Home's list is lazy): one request to our own server.
         .task(id: name) {
-            guard !Demo.isOn, cards == nil else { return }
+            // Public catalog data from our own server, so demos show it too.
+            guard cards == nil else { return }
             let all = (try? await Backend.shared.api.artistCards(name)) ?? []
             cards = all.filter { $0.market != nil }.sorted { ($0.market ?? 0) > ($1.market ?? 0) }
         }
@@ -248,7 +249,8 @@ struct SetSpotlight: View {
         }
         .task(id: set.slug) {
             guard hits == nil else { return }
-            let detail = Demo.isOn ? DemoData.exploreSet(set.slug) : try? await Backend.shared.api.exploreSet(set.slug)
+            var detail = Demo.isOn ? DemoData.exploreSet(set.slug) : nil
+            if detail == nil { detail = try? await Backend.shared.api.exploreSet(set.slug) }
             let singles = (detail?.products ?? []).filter { !$0.product.isSealed && $0.market != nil && !SetView.looksSealed($0.product) && !$0.product.isOversized }
             hits = Array(singles.sorted { ($0.market ?? 0) > ($1.market ?? 0) }.prefix(3))
         }
