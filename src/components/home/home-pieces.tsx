@@ -174,7 +174,7 @@ export function CardOfTheDay({ hit, kind }: { hit: HomeHit; kind: "day" | "week"
 }
 
 /** "+ Wishlist", or "On wishlist" once it's there (tap again to take it off). */
-function WishButton({ hit }: { hit: HomeHit }) {
+export function WishButton({ hit }: { hit: HomeHit }) {
   const { has, add, remove } = useWishlist();
   const on = has(hit.product.id);
   return (

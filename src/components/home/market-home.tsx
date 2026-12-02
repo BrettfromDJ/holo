@@ -17,6 +17,7 @@ import { useStore } from "@/lib/store/collection-store";
 import { useShelves } from "@/lib/store/shelves";
 import { cn } from "@/lib/utils";
 import { CardOfTheDay, ChipTabs, HotColdTile, HotSealedRow, PlaceholderRow, PosterRow, RowTitle, SeeAll, SetShowcase, ThemeRow, TopTenRow, type HomeHit } from "./home-pieces";
+import { ArtistSpotlight, CardSpotlight, pickSpotlights, pickSpotlitSet, SealedSpotlight, SetSpotlight } from "./spotlights";
 
 /**
  * Home: what's happening across the hobby, not your collection (the app's `MarketHomeView`).
@@ -181,17 +182,24 @@ function AllSections({ index, themes, upcoming, recent, chase }: { index: Index;
   const top = trending.slice(0, 10);
   const hot = visible(index.hotSealed).slice(0, 10);
   const sellers = visible(index.bestSellers ?? []).slice(0, 15);
+  // Spotlights every few rows (Card of the day's look) so Home isn't only rows.
+  const spots = pickSpotlights(shown, { bestSellers: index.bestSellers, hotSealed: index.hotSealed }, { starId: (todayTop ?? trending[0])?.product.id });
+  const spotSet = pickSpotlitSet(recent);
   return (
     <>
       <Highlights star={star} kind={kind} risers={risers} drops={drops.slice(0, 5)} daily={themes.pick.daily} />
       <ThemeRows themes={themes} list={shown} from={0} to={3} />
+      {spots.grail && <CardSpotlight hit={spots.grail} />}
       {trending.length > 2 && (
         <section>
           <RowTitle title="Top 10 this week" />
           <TopTenRow hits={top} />
         </section>
       )}
-      <ThemeRows themes={themes} list={shown} from={3} to={8} />
+      <ThemeRows themes={themes} list={shown} from={3} to={5} />
+      {spots.artist && <ArtistSpotlight key={spots.artist} name={spots.artist} />}
+      {spots.sealed && <SealedSpotlight hit={spots.sealed} />}
+      <ThemeRows themes={themes} list={shown} from={5} to={8} />
       {upcoming[0] && <CatalogHero next={upcoming[0]} />}
       {chase && chase.hits.length > 0 && (
         <div className="sm:max-w-xl">
@@ -211,6 +219,7 @@ function AllSections({ index, themes, upcoming, recent, chase }: { index: Index;
         </section>
       )}
       <ThemeRows themes={themes} list={shown} from={8} to={11} />
+      {spotSet && <SetSpotlight key={spotSet.slug} set={spotSet} />}
       {recent.length > 0 && (
         <section>
           <RowTitle title="Just released" />
@@ -238,10 +247,13 @@ function FilteredSections({ index, themes, filter }: { index: Index; themes: The
   const rows = themes.loaded ? filteredThemes(themes.pick, themes.all, filter) : [];
   const star = today[0] ?? top[0];
   const risers = (today.length ? top : top.slice(1)).slice(0, 5);
+  // A grail from this era after the first two rows.
+  const { grail } = pickSpotlights(rows, {}, { starId: star?.product.id, fits });
   return (
     <>
       <Highlights star={star} kind={today[0] ? "day" : "week"} risers={risers} drops={drops.slice(0, 5)} />
       <ThemeRows themes={themes} list={rows} from={0} to={2} />
+      {grail && <CardSpotlight hit={grail} />}
       {top.length > 2 && (
         <section>
           <RowTitle title="Top 10 this week" />

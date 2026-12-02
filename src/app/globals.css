@@ -677,6 +677,8 @@
 .tag-purple { background: #a584ff; color: #fff; }
 .tag-blue { background: var(--plan-blue); color: #fff; }
 .tag-pink { background: var(--plan-pink); color: #fff; }
+/* The Deal tab's softer blue (the app's Theme.blue): Home's spotlights. */
+.tag-blue-soft { background: #5b82ff; color: #fff; }
 
 /* Page title backdrop: faint lit grid plus a lime/pink glow that drifts. */
 .page-glow {
