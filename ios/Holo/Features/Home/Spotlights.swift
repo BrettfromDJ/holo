@@ -1,4 +1,5 @@
 import SwiftUI
+// (Spotlights: see CLAUDE.md, "Home's spotlights".)
 
 /// Home's spotlights: a big poster every few rows, in Card of the day's look (the art blurred
 /// behind, a soft glow, a slanted tag in the corner, a display title, one line, buttons), so
