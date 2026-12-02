@@ -145,6 +145,8 @@ struct SearchHit: Codable, Identifiable, Hashable {
     var change24hPct: Double? = nil
     /// Release date of the product's set ("YYYY-MM-DD"), when the catalog knows it (for "Newest set").
     var releaseDate: String? = nil
+    /// Best-selling sealed only: how many sold in the last year (PriceCharting's sales volume).
+    var soldYear: Int? = nil
 
     var id: String { product.id }
 }
@@ -564,6 +566,8 @@ struct ExploreIndex: Codable {
     /// Sealed products with the biggest 7-day rise.
     var hotSealed: [SearchHit]? = nil
     var boosterBoxes: [SearchHit]? = nil
+    /// The most-sold sealed Pokémon in the last year (Home's Best-selling sealed).
+    var bestSellers: [SearchHit]? = nil
 }
 
 extension ExploreSet {

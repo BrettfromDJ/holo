@@ -180,6 +180,7 @@ function AllSections({ index, themes, upcoming, recent, chase }: { index: Index;
   const shown = themes.pick.shown;
   const top = trending.slice(0, 10);
   const hot = visible(index.hotSealed).slice(0, 10);
+  const sellers = visible(index.bestSellers ?? []).slice(0, 15);
   return (
     <>
       <Highlights star={star} kind={kind} risers={risers} drops={drops.slice(0, 5)} daily={themes.pick.daily} />
@@ -201,6 +202,12 @@ function AllSections({ index, themes, upcoming, recent, chase }: { index: Index;
         <section>
           <RowTitle title="Hot sealed" />
           <HotSealedRow hits={hot} />
+        </section>
+      )}
+      {sellers.length > 0 && (
+        <section>
+          <RowTitle title="Best-selling sealed" />
+          <HotSealedRow hits={sellers} sold />
         </section>
       )}
       <ThemeRows themes={themes} list={shown} from={8} to={11} />

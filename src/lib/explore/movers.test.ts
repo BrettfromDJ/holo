@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Product } from "../types";
-import { eraOf, isBoosterBox, isCodeCard, pickBoosterBoxes, pickMovers, type MoverPriceRow } from "./movers";
+import { eraOf, isBoosterBox, isCodeCard, pickBestSellers, pickBoosterBoxes, pickMovers, type MoverPriceRow } from "./movers";
 
 function product(id: string, name: string, extra: Partial<Product> = {}): Product {
   return {
@@ -141,5 +141,22 @@ describe("oversized cards", () => {
     expect(oversized({ name: "Charizard", productType: null, rarity: null, setName: "Jumbo Cards" })).toBe(true);
     expect(oversized({ name: "Pikachu", productType: null, rarity: "Oversize" })).toBe(true);
     expect(oversized({ name: "Dark Blastoise", productType: null, rarity: "Holo Rare", setName: "Team Rocket" })).toBe(false);
+  });
+});
+
+describe("pickBestSellers", () => {
+  it("ranks sealed by units sold, priced only, no code cards or singles", () => {
+    const products = [
+      product("etb", "Prismatic Evolutions Elite Trainer Box", { kind: "sealed" }),
+      product("box", "Surging Sparks Booster Box", { kind: "sealed" }),
+      product("code", "Code Card - Surging Sparks Booster Pack", { kind: "sealed" }),
+      product("card", "Charizard ex", { kind: "single" }),
+      product("unpriced", "Stellar Crown Booster Bundle", { kind: "sealed" }),
+    ];
+    const rows = [price("etb", 90, null), price("box", 230, null), price("code", 1, null), price("card", 500, null), price("unpriced", null, null)];
+    const sold = new Map([["etb", 900], ["box", 1200], ["code", 5000], ["card", 9000], ["unpriced", 3000]]);
+    const picked = pickBestSellers(products, rows, sold);
+    expect(picked.map((m) => m.product.id)).toEqual(["box", "etb"]);
+    expect(picked[0].soldYear).toBe(1200);
   });
 });

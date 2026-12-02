@@ -129,6 +129,7 @@ and say exactly what to run or click.
   in the app for now; milestone banners are back on (see Open threads).
 - On Home, a tapped card grows into its card page (iOS 18+ zoom): `@Namespace cardZoom` in
   `MarketHomeView`, pictures marked with `.cardZoomSource(productId)` (`Poster`, Card of the day).
+- Home's Best-selling sealed (after Hot sealed, app and web, All tab only): the most-sold sealed Pokémon in the last year from PriceCharting's nightly guide (`pricecharting_prices.sales_volume`, matched by TCGplayer id; `bestSellingSealed` in `src/lib/server/explore.ts`, `pickBestSellers` in `movers.ts`; `/api/explore` `bestSellers`, each with `soldYear`), priced from our own prices, no TCG API calls; the Hot sealed row's look with a blue "No. N" tag and "N sold this year" under the price (`HotSealedRow(sold:)`). Hidden when the guide isn't synced. Indexes in migration `20261202000000_best_sellers.sql`. (TCGplayer's own best-sellers list isn't available to us: its API is closed to new apps.)
 - Home's Top 10 (`TopTenRow`) is Netflix-style: each card the same size as other rows, in front of
   its rank as a huge outlined numeral, price and 7-day rise on the card's glass pill; no boxes or text under.
 - No icons beside Home's section headings, and no crown on Top 10's No. 1 (removed). No lime bar beside section headings (removed). No dots beside card titles (removed).

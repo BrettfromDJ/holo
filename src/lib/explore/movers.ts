@@ -7,6 +7,8 @@ export interface ExploreMover extends ExploreProduct {
   change24hPct?: number | null;
   change7dPct: number | null;
   change30dPct: number | null;
+  /** Best-selling sealed: how many sold in the last year (PriceCharting's sales volume). */
+  soldYear?: number | null;
 }
 
 /** Explore's market sections: biggest weekly rises and falls among singles, and booster boxes. */
@@ -21,9 +23,11 @@ export interface ExploreMarket {
   /** Hot sealed: the biggest weekly rises among sealed products (any kind, never code cards). */
   hotSealed: ExploreMover[];
   boosterBoxes: ExploreMover[];
+  /** Best-selling sealed Pokémon: the most sold in the last year (PriceCharting), priced, no code cards. */
+  bestSellers: ExploreMover[];
 }
 
-export const EMPTY_MARKET: ExploreMarket = { trending: [], today: [], eras: { modern: [], midEra: [], vintage: [] }, drops: [], hotSealed: [], boosterBoxes: [] };
+export const EMPTY_MARKET: ExploreMarket = { trending: [], today: [], eras: { modern: [], midEra: [], vintage: [] }, drops: [], hotSealed: [], boosterBoxes: [], bestSellers: [] };
 
 export type Era = "modern" | "midEra" | "vintage";
 
@@ -159,5 +163,29 @@ export function pickBoosterBoxes(
     out.push(mover(p, row, options.gameName?.(p) ?? null));
   }
   out.sort((a, b) => (b.market ?? 0) - (a.market ?? 0));
+  return out.slice(0, limit);
+}
+
+export const BEST_SELLERS_LIMIT = 15;
+
+/**
+ * Best-selling sealed: products ranked by how many sold (`sold`, product id → units in the last
+ * year, from PriceCharting's guide), sealed only, never code cards, each with a price (its first
+ * priced printing). Ties go to the pricier product.
+ */
+export function pickBestSellers(products: Product[], rows: MoverPriceRow[], sold: Map<string, number>, limit = BEST_SELLERS_LIMIT): ExploreMover[] {
+  const priced = new Map<string, MoverPriceRow>();
+  for (const row of rows) if (num(row.market_price) !== null && !priced.has(row.product_id)) priced.set(row.product_id, row);
+  const seen = new Set<string>();
+  const out: ExploreMover[] = [];
+  for (const p of products) {
+    if (seen.has(p.id) || p.kind !== "sealed" || isCodeCard({ name: p.name, productType: p.productType, rarity: p.rarity })) continue;
+    const row = priced.get(p.id);
+    const units = sold.get(p.id);
+    if (!row || !units) continue;
+    seen.add(p.id);
+    out.push({ ...mover(p, row, null), soldYear: units });
+  }
+  out.sort((a, b) => (b.soldYear ?? 0) - (a.soldYear ?? 0) || (b.market ?? 0) - (a.market ?? 0));
   return out.slice(0, limit);
 }

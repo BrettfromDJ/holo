@@ -232,6 +232,7 @@ final class HoloAPI {
             index.drops = saved.drops
             index.hotSealed = saved.hotSealed
             index.boosterBoxes = saved.boosterBoxes
+            index.bestSellers = saved.bestSellers
         }
         // Oversized (jumbo) cards are never shown.
         index = index.withoutOversized()
@@ -356,6 +357,7 @@ extension ExploreIndex {
         i.drops = drops?.filter(keep)
         i.hotSealed = hotSealed?.filter(keep)
         i.boosterBoxes = boosterBoxes?.filter(keep)
+        i.bestSellers = bestSellers?.filter(keep)
         if let e = eras { i.eras = MarketEras(modern: e.modern.filter(keep), midEra: e.midEra.filter(keep), vintage: e.vintage.filter(keep)) }
         return i
     }

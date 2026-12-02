@@ -259,8 +259,15 @@ enum DemoData {
         let boxes = hits.filter { $0.product.productType == "Booster Box" }.sorted { ($0.market ?? 0) > ($1.market ?? 0) }
         let hotSealed = hits.filter { $0.product.isSealed && ($0.market ?? 0) >= 20 && ($0.change7dPct ?? 0) > 0 }
             .sorted { ($0.change7dPct ?? 0) > ($1.change7dPct ?? 0) }
+        // Best-selling sealed: the cheaper boxes sell most (made-up counts).
+        let sellers = hits.filter(\.product.isSealed).sorted { ($0.market ?? 0) < ($1.market ?? 0) }.prefix(10).enumerated().map { i, h in
+            var h = h
+            h.soldYear = 4800 - i * 410
+            return h
+        }
         return ExploreIndex(games: [game], sets: upcoming + sets, trending: Array(trending.prefix(12)),
-                            today: Array(today.prefix(5)), eras: eras, drops: Array(drops.prefix(12)), hotSealed: Array(hotSealed.prefix(12)), boosterBoxes: Array(boxes.prefix(15)))
+                            today: Array(today.prefix(5)), eras: eras, drops: Array(drops.prefix(12)), hotSealed: Array(hotSealed.prefix(12)), boosterBoxes: Array(boxes.prefix(15)),
+                            bestSellers: Array(sellers))
     }
 
     static func exploreSet(_ slug: String) -> ExploreSetDetail? {

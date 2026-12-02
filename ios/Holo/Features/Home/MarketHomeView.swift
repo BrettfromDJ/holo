@@ -319,6 +319,10 @@ struct MarketHomeView: View {
         if let hot = index.hotSealed, !hot.isEmpty {
             section(icon: "shippingbox.fill", "Hot sealed", "Sealed rising most in 7 days") { HotSealedRow(hits: Array(hot.prefix(10))) }
         }
+        // What people actually buy (Hot sealed is what's rising): PriceCharting's units sold.
+        if let sellers = index.bestSellers, !sellers.isEmpty {
+            section(icon: "", "Best-selling sealed", "") { HotSealedRow(hits: Array(sellers.prefix(15)), sold: true) }
+        }
         themeRows(shown, 8..<11)
         if !recent.isEmpty {
             section(icon: "calendar", "Just released", "The newest sets") { SetCarousel(sets: Array(recent.prefix(10)), upcoming: false) }
@@ -1263,6 +1267,8 @@ private struct SetShowcase: View {
 /// Hot sealed, big: each product standing in its well with its rise as a lime tag.
 private struct HotSealedRow: View {
     var hits: [SearchHit]
+    /// Best-selling sealed: the rank as a blue tag and "N sold this year" under the price.
+    var sold = false
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -1273,12 +1279,17 @@ private struct HotSealedRow: View {
                             SealedWell(product: hit.product, cornerRadius: 22, caption: false)
                                 .frame(width: 160, height: 160)
                                 .overlay(alignment: .topLeading) {
-                                    if let pct = hit.change7dPct, pct > 0 {
+                                    if sold {
+                                        SkewTag(text: "No. \((hits.firstIndex { $0.id == hit.id } ?? 0) + 1)", color: Theme.blue, textColor: .white).padding(10)
+                                    } else if let pct = hit.change7dPct, pct > 0 {
                                         SkewTag(text: pctText(pct), icon: "arrow.up.right").padding(10)
                                     }
                                 }
                             Text(hit.product.name).font(.geist(13, .medium)).lineLimit(2).frame(width: 160, alignment: .leading)
                             Text(Format.money(hit.market)).font(.display(17)).tracking(-0.4).monospacedDigit().lineLimit(1)
+                            if sold, let n = hit.soldYear {
+                                Text("\(n.formatted()) sold this year").font(.geist(12)).foregroundStyle(Theme.subtle).monospacedDigit()
+                            }
                         }
                         .foregroundStyle(.white)
                     }

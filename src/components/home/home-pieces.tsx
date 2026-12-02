@@ -13,7 +13,7 @@ import { useWishlist } from "@/lib/store/wishlist";
 import { cn } from "@/lib/utils";
 
 /** A card on Home: a catalog product with, when it's one of the market's movers, its changes. */
-export type HomeHit = ExploreProduct & { change24hPct?: number | null; change7dPct?: number | null };
+export type HomeHit = ExploreProduct & { change24hPct?: number | null; change7dPct?: number | null; soldYear?: number | null };
 
 /** The card's page, on the printing shown. */
 export function hitHref(hit: Pick<ExploreProduct, "product" | "printing">): string {
@@ -354,18 +354,26 @@ export function SetShowcase({ set, hits }: { set: ExploreSet; hits: HomeHit[] })
 
 // MARK: Hot sealed
 
-/** Hot sealed: each product standing in its well, its rise as a lime tag. */
-export function HotSealedRow({ hits }: { hits: HomeHit[] }) {
+/**
+ * Hot sealed: each product standing in its well, its rise as a lime tag. With `sold` (Best-selling
+ * sealed): its rank as a blue tag and "N sold this year" under the price instead.
+ */
+export function HotSealedRow({ hits, sold = false }: { hits: HomeHit[]; sold?: boolean }) {
   return (
     <ScrollRow gap="gap-3">
       {hits.map((h) => (
         <Link key={h.product.id} href={hitHref(h)} className="group w-[160px] shrink-0">
           <div className="relative">
             <ProductImage product={h.product} size="md" className="size-[160px] rounded-[22px] transition-transform duration-300 group-hover:-translate-y-1" />
-            {h.change7dPct !== null && h.change7dPct !== undefined && h.change7dPct > 0 && <span className="tag-skew tag-lime absolute left-2.5 top-2.5">{pctText(h.change7dPct)}</span>}
+            {sold ? (
+              <span className="tag-skew tag-blue absolute left-2.5 top-2.5">No. {hits.indexOf(h) + 1}</span>
+            ) : (
+              h.change7dPct !== null && h.change7dPct !== undefined && h.change7dPct > 0 && <span className="tag-skew tag-lime absolute left-2.5 top-2.5">{pctText(h.change7dPct)}</span>
+            )}
           </div>
           <p className="mt-2 line-clamp-2 text-[13px] font-medium leading-snug">{h.product.name}</p>
           <p className="tabular mt-1 font-display text-[17px] leading-none tracking-[-0.025em]">{money(h.market)}</p>
+          {sold && h.soldYear ? <p className="tabular mt-1 text-[12px] text-subtle">{h.soldYear.toLocaleString()} sold this year</p> : null}
         </Link>
       ))}
     </ScrollRow>

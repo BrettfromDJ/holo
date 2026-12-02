@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { EMPTY_MARKET, eraOf, HOT_SEALED_MIN_PRICE, MOVER_MIN_PRICE, MOVERS_LIMIT, isBoosterBox, pickBoosterBoxes, pickMovers, type Era, type ExploreMarket, type MoverPriceRow } from "../explore/movers";
+import { EMPTY_MARKET, eraOf, HOT_SEALED_MIN_PRICE, MOVER_MIN_PRICE, MOVERS_LIMIT, isBoosterBox, pickBestSellers, pickBoosterBoxes, pickMovers, type Era, type ExploreMarket, type MoverPriceRow } from "../explore/movers";
 import type { ExploreProduct, ExploreSet } from "../explore/types";
 import type { Product } from "../types";
 import type { CatalogSetRow, Database, ProductRow } from "../supabase/database.types";
@@ -209,6 +209,45 @@ async function productsById(admin: SupabaseClient<Database>, ids: string[]): Pro
  * biggest 7-day rise and fall, and booster boxes by price. The release price isn't stored, so
  * boxes carry 7- and 30-day changes. Any failure leaves the sections empty.
  */
+/**
+ * Best-selling sealed Pokémon: PriceCharting's guide (downloaded nightly, `pricecharting_prices`)
+ * gives each product's units sold in the last year, matched to the catalog by TCGplayer id. The
+ * most-sold Pokémon rows are read, the sealed ones in our catalog kept, and priced from our own
+ * stored prices. No TCG API calls. Empty when the guide isn't synced.
+ */
+async function bestSellingSealed(admin: SupabaseClient<Database>): Promise<ReturnType<typeof pickBestSellers>> {
+  const { data: pc, error } = await admin
+    .from("pricecharting_prices")
+    .select("tcg_id, sales_volume")
+    .ilike("console_name", "pokemon%")
+    .not("sales_volume", "is", null)
+    .not("tcg_id", "is", null)
+    .order("sales_volume", { ascending: false })
+    .limit(2000);
+  if (error) throw new Error(error.message);
+  // Several guide rows can share a TCGplayer id: keep the most sold.
+  const byTcg = new Map<number, number>();
+  for (const r of pc ?? []) {
+    if (r.tcg_id === null || !r.sales_volume) continue;
+    byTcg.set(Number(r.tcg_id), Math.max(byTcg.get(Number(r.tcg_id)) ?? 0, r.sales_volume));
+  }
+  if (!byTcg.size) return [];
+  const ids = [...byTcg.keys()];
+  const rows: ProductRow[] = [];
+  for (let i = 0; i < ids.length; i += 300) {
+    const { data } = await admin.from("products").select("*").eq("source", "tcgapi").eq("kind", "sealed").in("tcgplayer_id", ids.slice(i, i + 300));
+    rows.push(...((data ?? []) as ProductRow[]));
+  }
+  const products = rows.map(productFromRow);
+  const sold = new Map<string, number>();
+  for (const r of rows) if (r.tcgplayer_id !== null) sold.set(r.id, byTcg.get(Number(r.tcgplayer_id)) ?? 0);
+  // Prices for the most sold only (a few more than shown, for unpriced ones dropping out).
+  const top = [...sold.entries()].sort((a, b) => b[1] - a[1]).slice(0, 60).map(([id]) => id);
+  if (!top.length) return [];
+  const { data: priceRows } = await admin.from("product_prices").select(MOVER_COLUMNS).in("product_id", top);
+  return pickBestSellers(products.filter((p) => top.includes(p.id)), (priceRows ?? []) as MoverPriceRow[], sold);
+}
+
 export async function exploreMarket(admin: SupabaseClient<Database>): Promise<ExploreMarket> {
   try {
     const moversQuery = (ascending: boolean, minPrice = MOVER_MIN_PRICE, scan = MOVER_SCAN) => {
@@ -293,13 +332,19 @@ export async function exploreMarket(admin: SupabaseClient<Database>): Promise<Ex
     const todayRaw = (await backedBySalesFirst(todayPicked, 6)).slice(0, 5);
     const trendingRaw = [...(await backedBySalesFirst(trendingHeld.slice(0, 6), 6)), ...trendingHeld.slice(6)].slice(0, MOVERS_LIMIT);
     const boxesRaw = pickBoosterBoxes(boxes, boxPrices);
-    const brands = await brandNames(admin, [...trendingRaw, ...todayRaw, ...erasRaw.modern, ...erasRaw.midEra, ...erasRaw.vintage, ...dropsRaw, ...hotSealedRaw, ...boxesRaw].map((m) => m.product.setId));
+    // Last and allowed to fail (an empty list hides the row).
+    const sellersRaw = await bestSellingSealed(admin).catch((e) => {
+      console.error("best sellers", e);
+      return [] as ReturnType<typeof pickBestSellers>;
+    });
+    const brands = await brandNames(admin, [...trendingRaw, ...todayRaw, ...erasRaw.modern, ...erasRaw.midEra, ...erasRaw.vintage, ...dropsRaw, ...hotSealedRaw, ...boxesRaw, ...sellersRaw].map((m) => m.product.setId));
     const named = <T extends { product: Product; gameName?: string | null }>(m: T): T => ({ ...m, gameName: m.product.setId ? (brands.get(m.product.setId) ?? null) : null });
     return {
       trending: trendingRaw.map(named),
       today: todayRaw.map(named),
       eras: { modern: erasRaw.modern.map(named), midEra: erasRaw.midEra.map(named), vintage: erasRaw.vintage.map(named) },
-      drops: dropsRaw.map(named), hotSealed: hotSealedRaw.map(named), boosterBoxes: boxesRaw.map(named) };
+      drops: dropsRaw.map(named), hotSealed: hotSealedRaw.map(named), boosterBoxes: boxesRaw.map(named),
+      bestSellers: sellersRaw.map(named) };
   } catch (e) {
     console.error("explore market", e);
     return EMPTY_MARKET;
