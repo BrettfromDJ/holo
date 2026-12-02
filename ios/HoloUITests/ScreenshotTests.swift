@@ -8,7 +8,7 @@ final class ScreenshotTests: XCTestCase {
         continueAfterFailure = true
     }
 
-    func testHome() { capture("home", args: [], pages: 7) }
+    func testHome() { capture("home", args: [], pages: 11) }
     func testAccount() { capture("account", args: ["-HoloAccount"], pages: 4) }
     /// Heating up opened big (the movers widget), then swiped to its next card.
     func testMoversWidget() { capture("movers", args: ["-HoloMovers"], pages: 2, swipe: .left) }

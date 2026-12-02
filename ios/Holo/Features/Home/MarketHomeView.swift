@@ -26,6 +26,8 @@ struct MarketHomeView: View {
     /// The newest set's most valuable singles.
     @State private var chase: (set: ExploreSet, hits: [SearchHit])?
     @State private var path = NavigationPath()
+    /// The set in this open's set spotlight (a released Pokémon set with our own art, picked at load).
+    @State private var spotlitSet: ExploreSet?
     /// The top-right menu of every main place in the app (as Overview had), and what it opens.
     @State private var menuOpen = false
     @State private var account = false
@@ -97,6 +99,7 @@ struct MarketHomeView: View {
             // The header is in the page itself; no bar above it.
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: String.self) { ProductDetailView(productId: $0).zoomTransition(id: $0, in: cardZoom) }
+            .navigationDestination(for: ArtistRoute.self) { ArtistPage(name: $0.name) }
             // The menu's pages, pushed here (links inside them push on top).
             .navigationDestination(for: MorePage.self) { p in
                 switch p {
@@ -240,6 +243,7 @@ struct MarketHomeView: View {
             .padding(.horizontal, 16)
         }
         themeRows(rows, 0..<2)
+        if let grail = spotlights(index, shown: rows, fits: f.fits).grail { CardSpotlight(hit: grail) }
         if top.count > 2 {
             section(icon: "", "Top 10 this week", "") {
                 TopTenRow(hits: top).cardSequence(top.map(\.product.id))
@@ -294,17 +298,23 @@ struct MarketHomeView: View {
         }
         // Themed collections between the market's own lists, each a plain row of big cards.
         let shown = themes.shown
+        let spots = spotlights(index, shown: shown)
         themeRows(shown, 0..<3)
+        // Spotlights every few rows (Card of the day's look) so Home isn't only rows.
+        if let grail = spots.grail { CardSpotlight(hit: grail) }
         if trending.count > 2 {
             section(icon: "trophy.fill", "Top 10 this week", "Singles rising most in 7 days") {
                 TopTenRow(hits: Array(trending.prefix(10))).cardSequence(trending.prefix(10).map(\.product.id))
             }
         }
         themeRows(shown, 3..<5)
+        if let artist = spots.artist { ArtistSpotlight(name: artist) }
         // For you: your sets to finish and your week's budget.
         if forYou.hasContent {
             ForYouSection(model: forYou)
         }
+        // The best-selling box, ahead of the sealed rows further down.
+        if let sealed = spots.sealed { SealedSpotlight(hit: sealed) }
         themeRows(shown, 5..<8)
         if let next = upcoming.first {
             // The next set out, with its countdown and reminder (Explore's top card).
@@ -324,6 +334,7 @@ struct MarketHomeView: View {
             section(icon: "", "Best-selling sealed", "") { HotSealedRow(hits: Array(sellers.prefix(15)), sold: true) }
         }
         themeRows(shown, 8..<11)
+        if let set = spotlitSet { SetSpotlight(set: set) }
         if !recent.isEmpty {
             section(icon: "calendar", "Just released", "The newest sets") { SetCarousel(sets: Array(recent.prefix(10)), upcoming: false) }
         }
@@ -450,8 +461,29 @@ struct MarketHomeView: View {
         await loadChase()
     }
 
+    /// This open's spotlights, from what Home already has: the priciest single across the
+    /// collections shown (Card of the day's card excluded), the illustrator who drew most of their
+    /// cards, and the top best-selling box (else the hottest). Changes with each open's mix.
+    private func spotlights(_ index: ExploreIndex, shown: [MarketTheme], fits: (SearchHit) -> Bool = { _ in true }) -> (grail: SearchHit?, artist: String?, sealed: SearchHit?) {
+        let starId = (index.today?.first ?? index.trending?.first)?.product.id
+        var seen = Set<String>()
+        let cards = shown.flatMap(\.hits).filter { !$0.product.isSealed && !$0.product.isHiddenFromBrowsing && $0.product.id != starId && fits($0) && seen.insert($0.product.id).inserted }
+        let grail = cards.filter { ($0.market ?? 0) >= 50 }.max { ($0.market ?? 0) < ($1.market ?? 0) }
+        var counts: [String: Int] = [:]
+        for c in cards { if let a = c.product.artist, !a.isEmpty { counts[a, default: 0] += 1 } }
+        let artist = counts.max { $0.value < $1.value || ($0.value == $1.value && $0.key > $1.key) }?.key ?? grail?.product.artist
+        let sealed = (index.bestSellers ?? []).first(where: fits) ?? (index.hotSealed ?? []).first(where: fits)
+        return (grail, artist, sealed)
+    }
+
     /// The newest released set's ten most valuable singles (one request to our own server).
     private func loadChase() async {
+        // This open's set spotlight: a released Pokémon set with our own art, not the newest (it
+        // has its own showcase), picked at random.
+        if spotlitSet == nil {
+            let pool = recent.dropFirst().filter { $0.loaded && ($0.iconUrl ?? "").contains("/sets/pokemon") && $0.gameName.lowercased().hasPrefix("pok") }
+            spotlitSet = pool.randomElement()
+        }
         guard let newest = recent.first(where: { $0.loaded }) ?? recent.first else { return }
         let detail = Demo.isOn ? DemoData.exploreSet(newest.slug) : try? await Backend.shared.api.exploreSet(newest.slug)
         guard let detail else { return }
