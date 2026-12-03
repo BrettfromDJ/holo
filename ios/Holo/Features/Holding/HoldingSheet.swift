@@ -209,7 +209,7 @@ struct HoldingSheet: View {
         }))
         var first: [SheetAction] = [
             SheetAction(title: "Edit details", subtitle: "Condition, grade or printing", icon: "pencil") { editingDetails = true },
-            SheetAction(title: "Lists", subtitle: on.isEmpty ? "On no list" : on.joined(separator: ", "), icon: "square.stack", children: [lists]),
+            SheetAction(title: "Add to list", subtitle: on.isEmpty ? "On no list" : on.joined(separator: ", "), icon: "square.stack", children: [lists]),
         ]
         if !groups.portfolios.isEmpty {
             // Which portfolios this copy shows in: tap one to add it there or take it out (it

@@ -117,7 +117,7 @@ export function PageActions({ product, printing, price, owned }: { product: Prod
           </DropdownMenuItem>
           <MenuSub>
             <MenuSubTrigger>
-              <Library /> Lists
+              <Library /> Add to list
             </MenuSubTrigger>
             <MenuSubContent>
               {shelves.map((s) => {

@@ -210,7 +210,7 @@ function MoreMenu({ h, onPick }: { h: HoldingView; onPick: (o: Open) => void }) 
           <MenuSubTrigger>
             <Library />
             <span className="min-w-0 flex-1 truncate">
-              Lists <span className="text-muted">· {on.length ? on.map((s) => s.name).join(", ") : "On no list"}</span>
+              Add to list <span className="text-muted">· {on.length ? on.map((s) => s.name).join(", ") : "On no list"}</span>
             </span>
           </MenuSubTrigger>
           <MenuSubContent>
