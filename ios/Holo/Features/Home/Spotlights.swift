@@ -21,6 +21,16 @@ final class SpotlightData {
     /// The artist's priced cards, priciest first (one request to our own server).
     func artist(_ name: String) async -> [SearchHit] {
         if let c = artists[name] { return c }
+        // Demos (and the screenshot runs, which have no server): the demo's own priciest singles stand in.
+        if Demo.isOn {
+            let idx = DemoData.exploreIndex
+            let demo = ((idx.trending ?? []) + (idx.drops ?? []) + (idx.today ?? []))
+                .filter { !$0.product.isSealed && $0.market != nil }
+            var seen = Set<String>()
+            let c = demo.filter { seen.insert($0.product.id).inserted }.sorted { ($0.market ?? 0) > ($1.market ?? 0) }
+            artists[name] = c
+            return c
+        }
         let all = (try? await Backend.shared.api.artistCards(name)) ?? []
         let c = all.filter { $0.market != nil }.sorted { ($0.market ?? 0) > ($1.market ?? 0) }
         if !all.isEmpty { artists[name] = c }
