@@ -162,6 +162,13 @@ struct MarketHomeView: View {
             .navigationDestination(for: ExploreSet.self) { SetView(set: $0) }
             .navigationDestination(for: ExploreRoute.self) { _ in ReleaseCalendarView(sets: index?.sets ?? []) }
             .task { await load() }
+            // The spotlights' artist and set cards, fetched as soon as Home knows which (ready by the
+            // time you scroll to them, so nothing pops in late).
+            .task(id: "\(index != nil)|\(themes.shown.map(\.id).joined(separator: ","))|\(spotlitSet?.slug ?? "")") {
+                guard let index else { return }
+                if let set = spotlitSet { _ = await SpotlightData.shared.set(set.slug) }
+                if let name = spotlights(index, shown: themes.shown).artist { _ = await SpotlightData.shared.artist(name) }
+            }
             // For you, worked out again when your collection changes.
             .task(id: "\(store.allHoldings.count)|\(store.status == .ready)|\(index != nil)") { await forYou.load(store: store, index: index) }
             // Screenshots: Heating up opened big once Home's lists are in.

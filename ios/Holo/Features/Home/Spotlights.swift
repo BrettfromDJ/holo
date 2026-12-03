@@ -6,6 +6,40 @@ import SwiftUI
 /// Home isn't only rows. Four kinds: a grail card, an artist, a set, a best-selling box.
 /// Nothing moves; the art's blur is drawn once.
 
+/// The artist's and set's cards for this open's spotlights, fetched as soon as Home knows which
+/// (not when scrolled near: the artist read can take a few seconds, and a spotlight popping in
+/// late pushed the page around). Kept for the launch.
+@MainActor
+final class SpotlightData {
+    static let shared = SpotlightData()
+    private var artists: [String: [SearchHit]] = [:]
+    private var sets: [String: [SearchHit]] = [:]
+
+    func cachedArtist(_ name: String) -> [SearchHit]? { artists[name] }
+    func cachedSet(_ slug: String) -> [SearchHit]? { sets[slug] }
+
+    /// The artist's priced cards, priciest first (one request to our own server).
+    func artist(_ name: String) async -> [SearchHit] {
+        if let c = artists[name] { return c }
+        let all = (try? await Backend.shared.api.artistCards(name)) ?? []
+        let c = all.filter { $0.market != nil }.sorted { ($0.market ?? 0) > ($1.market ?? 0) }
+        if !all.isEmpty { artists[name] = c }
+        return c
+    }
+
+    /// The set's three priciest singles (one request; the demo's own sets first in a demo).
+    func set(_ slug: String) async -> [SearchHit] {
+        if let c = sets[slug] { return c }
+        var detail = Demo.isOn ? DemoData.exploreSet(slug) : nil
+        if detail == nil { detail = try? await Backend.shared.api.exploreSet(slug) }
+        guard let detail else { return [] }
+        let singles = detail.products.filter { !$0.product.isSealed && $0.market != nil && !SetView.looksSealed($0.product) && !$0.product.isOversized }
+        let c = Array(singles.sorted { ($0.market ?? 0) > ($1.market ?? 0) }.prefix(3))
+        sets[slug] = c
+        return c
+    }
+}
+
 /// An illustrator's page, pushed from Home's artist spotlight.
 struct ArtistRoute: Hashable {
     var name: String
@@ -214,12 +248,10 @@ struct ArtistSpotlight: View {
                 Color.clear.frame(height: 1)
             }
         }
-        // Only once it's near the screen (Home's list is lazy): one request to our own server.
+        // Usually loaded already (Home starts it on open); public data, so demos show it too.
         .task(id: name) {
-            // Public catalog data from our own server, so demos show it too.
-            guard cards == nil else { return }
-            let all = (try? await Backend.shared.api.artistCards(name)) ?? []
-            cards = all.filter { $0.market != nil }.sorted { ($0.market ?? 0) > ($1.market ?? 0) }
+            if cards == nil { cards = SpotlightData.shared.cachedArtist(name) }
+            if cards == nil { cards = await SpotlightData.shared.artist(name) }
         }
     }
 }
@@ -231,7 +263,8 @@ struct SetSpotlight: View {
 
     var body: some View {
         Group {
-            if let hits, hits.count >= 3 {
+            // A set whose best card is under $20 isn't much of a spotlight (theme decks).
+            if let hits, hits.count >= 3, (hits[0].market ?? 0) >= 20 {
                 let top = hits[0]
                 SpotlightPanel(tag: "Set spotlight", tone: Theme.blue, tagIcon: "square.stack.3d.up.fill",
                                backdrop: (set.iconUrl ?? set.imageUrl).flatMap(URL.init(string:)),
@@ -248,11 +281,8 @@ struct SetSpotlight: View {
             }
         }
         .task(id: set.slug) {
-            guard hits == nil else { return }
-            var detail = Demo.isOn ? DemoData.exploreSet(set.slug) : nil
-            if detail == nil { detail = try? await Backend.shared.api.exploreSet(set.slug) }
-            let singles = (detail?.products ?? []).filter { !$0.product.isSealed && $0.market != nil && !SetView.looksSealed($0.product) && !$0.product.isOversized }
-            hits = Array(singles.sorted { ($0.market ?? 0) > ($1.market ?? 0) }.prefix(3))
+            if hits == nil { hits = SpotlightData.shared.cachedSet(set.slug) }
+            if hits == nil { hits = await SpotlightData.shared.set(set.slug) }
         }
     }
 }
