@@ -25,8 +25,9 @@ const BLUE = "#5B82FF";
 
 type Tone = "purple" | "blue" | "plan";
 const TONES: Record<Tone, { color: string; tag: string; ink: string }> = {
-  purple: { color: PURPLE, tag: "tag-purple", ink: "!text-[#0b0b0c]" },
-  blue: { color: BLUE, tag: "tag-blue-soft", ink: "!text-[#0b0b0c]" },
+  // Every spotlight wears the Newest set tag (the owner's pick); the glow keeps its own colour.
+  purple: { color: PURPLE, tag: "tag-blue", ink: "" },
+  blue: { color: BLUE, tag: "tag-blue", ink: "" },
   // The Grail spotlight wears the Newest set tag (the owner's pick): plan blue, white text.
   plan: { color: "#2F5BFF", tag: "tag-blue", ink: "" },
 };

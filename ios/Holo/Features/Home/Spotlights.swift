@@ -94,7 +94,9 @@ struct SpotlightPanel<Center: View, Buttons: View>: View {
         .frame(maxWidth: .infinity)
         .background { SpotlightBackdrop(url: backdrop, shape: shape) }
         .overlay(alignment: .topLeading) {
-            SkewTag(text: tag, color: tone, textColor: tagInk, icon: tagIcon)
+            // Every spotlight wears the Newest set tag (the owner's pick): plan blue, white text. The
+            // glow keeps the spotlight's own colour.
+            SkewTag(text: tag, color: Theme.planBlue, textColor: .white, icon: tagIcon)
                 .padding(.top, 16).padding(.leading, 16)
                 .allowsHitTesting(false)
         }

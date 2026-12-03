@@ -1321,7 +1321,7 @@ private struct HotSealedRow: View {
                                 .frame(width: 160, height: 160)
                                 .overlay(alignment: .topLeading) {
                                     if sold {
-                                        SkewTag(text: "No. \((hits.firstIndex { $0.id == hit.id } ?? 0) + 1)", color: Theme.blue, textColor: .white).padding(10)
+                                        SkewTag(text: "No. \((hits.firstIndex { $0.id == hit.id } ?? 0) + 1)", color: Theme.planBlue, textColor: .white).padding(10)
                                     } else if let pct = hit.change7dPct, pct > 0 {
                                         SkewTag(text: pctText(pct), icon: "arrow.up.right").padding(10)
                                     }

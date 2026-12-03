@@ -1351,7 +1351,7 @@ private struct NextRelease: View {
         NavigationLink(value: set) {
             HStack(alignment: .center, spacing: 16) {
                 VStack(alignment: .leading, spacing: 10) {
-                    SkewTag(text: "Next release", color: Theme.blue, textColor: .white, icon: "sparkles")
+                    SkewTag(text: "Next release", color: Theme.planBlue, textColor: .white, icon: "sparkles")
                     DisplayText(text: set.name, size: 24)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text([set.shortGame, set.release?.formatted(date: .abbreviated, time: .omitted)].compactMap { $0 }.joined(separator: " · "))

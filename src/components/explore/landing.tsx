@@ -47,7 +47,7 @@ export function NextRelease({ set }: { set: ExploreSet }) {
       <div aria-hidden className="absolute inset-0" style={{ backgroundImage: "radial-gradient(220px 220px at 100% 50%, color-mix(in srgb, var(--lime) 16%, transparent), transparent)" }} />
       <div className="relative flex items-center gap-4 py-[18px] pl-[18px] pr-5">
         <div className="min-w-0 flex-1 space-y-2.5">
-          <span className="tag-skew tag-lime inline-flex items-center gap-1">
+          <span className="tag-skew tag-blue inline-flex items-center gap-1">
             <Sparkles className="size-3" /> Next release
           </span>
           <p className="font-display text-[24px] leading-[1.05] tracking-[-0.03em] text-balance">{set.name}</p>
