@@ -60,10 +60,8 @@ struct MarketHomeView: View {
                     SearchFieldButton(prompt: "Search any card or sealed product", scan: .collection) { searchOpen = true }
                         .padding(.horizontal, 16)
                         .padding(.bottom, -18)
-                    // Tabs like a streaming app's: they reshape every row below.
-                    ChipPicker(options: HomeFilter.allCases.map { ($0, $0.rawValue) }, selection: $filter, scrolls: true)
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, -12)
+                    // (The All / Modern / Mid era / Vintage tabs were removed: the owner's call. `filter`
+                    // stays on All.)
                     // (Today in the hobby was removed: the owner's call.)
                     if let index {
                         sections(index)

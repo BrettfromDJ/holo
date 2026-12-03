@@ -59,8 +59,8 @@ struct ArtistRoute: Hashable {
 struct SpotlightPanel<Center: View, Buttons: View>: View {
     var tag: String
     var tone: Color
-    /// The tag's text colour: ink on lime, white on blue and purple.
-    var tagInk: Color = .white
+    /// The tag's text colour: black on every spotlight tag (the owner's call; white on purple read badly).
+    var tagInk: Color = Theme.ink
     var tagIcon: String? = nil
     /// The picture blown up and blurred behind everything.
     var backdrop: URL?
@@ -220,7 +220,7 @@ struct CardSpotlight: View {
 
     var body: some View {
         let p = hit.pictured
-        SpotlightPanel(tag: tag, tone: tone, tagInk: tone == Theme.lime ? Theme.ink : .white, tagIcon: "sparkles", backdrop: p.imageURL,
+        SpotlightPanel(tag: tag, tone: tone, tagIcon: "sparkles", backdrop: p.imageURL,
                        title: shortCardName(p.name),
                        line: Text(p.setName ?? "").foregroundColor(Theme.muted) + Text(((p.setName ?? "").isEmpty ? "" : "  \u{2022}  ") + Format.money(hit.market)).foregroundColor(.white).fontWeight(.semibold)) {
             MarketLink(hit: hit) {

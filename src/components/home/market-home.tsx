@@ -12,11 +12,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { isOversized } from "@/lib/explore/movers";
 import type { Theme } from "@/lib/explore/themes";
 import type { ExploreSet } from "@/lib/explore/types";
-import { cleanThemes, dayNumber, filteredThemes, fitsFilter, HOME_FILTERS, pickThemes, readRecentThemes, rememberThemes, uniqueHits, type HomeFilter, type ThemePick } from "@/lib/home/pick-themes";
+import { cleanThemes, dayNumber, filteredThemes, fitsFilter, pickThemes, readRecentThemes, rememberThemes, uniqueHits, type HomeFilter, type ThemePick } from "@/lib/home/pick-themes";
 import { useStore } from "@/lib/store/collection-store";
 import { useShelves } from "@/lib/store/shelves";
 import { cn } from "@/lib/utils";
-import { CardOfTheDay, ChipTabs, HotColdTile, HotSealedRow, PlaceholderRow, PosterRow, RowTitle, SeeAll, SetShowcase, ThemeRow, TopTenRow, type HomeHit } from "./home-pieces";
+import { CardOfTheDay, HotColdTile, HotSealedRow, PlaceholderRow, PosterRow, RowTitle, SeeAll, SetShowcase, ThemeRow, TopTenRow, type HomeHit } from "./home-pieces";
 import { ArtistSpotlight, CardSpotlight, pickSpotlights, pickSpotlitSet, SealedSpotlight, SetSpotlight } from "./spotlights";
 
 /**
@@ -86,7 +86,8 @@ export function MarketHome() {
   const index = useExploreIndex();
   const { today } = useStore();
   const themes = useThemes();
-  const [filter, setFilter] = useState<HomeFilter>("all");
+  // The All / Modern / Mid era / Vintage tabs were removed (the owner's call): always All.
+  const filter: HomeFilter = "all";
   const ready = index.status === "ready" ? index : null;
 
   const { upcoming, recent } = useMemo(() => {
@@ -103,9 +104,6 @@ export function MarketHome() {
       <HomeBackdrop />
       <HomeHeader />
       <HomeSearch className="mt-4" />
-      <div className="mt-4">
-        <ChipTabs label="Show cards from" options={HOME_FILTERS} value={filter} onChange={setFilter} />
-      </div>
       <div className="mt-6 space-y-8">
         {index.status === "loading" ? (
           <HomeLoading />
