@@ -11,6 +11,9 @@ struct ProductImage: View {
     /// Big on screen (the card page): ask for the catalog's large picture, falling back to the
     /// usual one, and trim the faint edge some scans have.
     var large = false
+    /// Zooms the picture a little inside its rounded frame, trimming the thin white border some
+    /// catalog thumbnails have around the card (it showed on the set page's grid).
+    var trim: CGFloat = 1
     /// Set on the card page so everything there, slabs included, asks for the biggest picture.
     @Environment(\.largeProductImages) private var pageLarge
     @Environment(\.quietPlaceholder) private var quietPlaceholder
@@ -29,7 +32,7 @@ struct ProductImage: View {
             + (bigs.isEmpty && missingOwn ? [product?.largeImageURL].compactMap { $0 } : []) + backups
         CachedImage(url: bigs.first ?? usual, fallback: steps.first, fallbacks: Array(steps.dropFirst())) { image in
             image.resizable().aspectRatio(contentMode: .fit)
-                .scaleEffect(large ? 1.015 : 1)
+                .scaleEffect(large ? max(1.015, trim) : trim)
         } placeholder: {
             if quietPlaceholder {
                 // A small, faint picture mark on a dark tile, where the lime outline is too loud.

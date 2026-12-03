@@ -864,7 +864,7 @@ private struct SetProductTile: View {
                     if p.isSealed || p.imageURL == nil {
                         SealedWell(product: p, cornerRadius: 14, caption: true)
                     } else {
-                        ProductImage(product: p, cornerRadius: 8).aspectRatio(63.0 / 88.0, contentMode: .fit)
+                        ProductImage(product: p, cornerRadius: 8, trim: 1.05).aspectRatio(63.0 / 88.0, contentMode: .fit)
                     }
                 }
                 .overlay(alignment: .topLeading) {
