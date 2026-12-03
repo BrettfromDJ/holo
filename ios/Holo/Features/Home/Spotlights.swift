@@ -216,11 +216,12 @@ private func shortCardName(_ name: String) -> String {
 struct CardSpotlight: View {
     var hit: SearchHit
     var tag: String = "Grail spotlight"
-    var tone: Color = Theme.purple
+    /// The "Newest set" tag's look (the owner's pick): plan blue with white text.
+    var tone: Color = Theme.planBlue
 
     var body: some View {
         let p = hit.pictured
-        SpotlightPanel(tag: tag, tone: tone, tagIcon: "sparkles", backdrop: p.imageURL,
+        SpotlightPanel(tag: tag, tone: tone, tagInk: .white, tagIcon: "sparkles", backdrop: p.imageURL,
                        title: shortCardName(p.name),
                        line: Text(p.setName ?? "").foregroundColor(Theme.muted) + Text(((p.setName ?? "").isEmpty ? "" : "  \u{2022}  ") + Format.money(hit.market)).foregroundColor(.white).fontWeight(.semibold)) {
             MarketLink(hit: hit) {

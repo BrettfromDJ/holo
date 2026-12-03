@@ -23,10 +23,12 @@ import { hitHref, WishButton, type HomeHit } from "./home-pieces";
 const PURPLE = "#A584FF";
 const BLUE = "#5B82FF";
 
-type Tone = "purple" | "blue";
-const TONES: Record<Tone, { color: string; tag: string }> = {
-  purple: { color: PURPLE, tag: "tag-purple" },
-  blue: { color: BLUE, tag: "tag-blue-soft" },
+type Tone = "purple" | "blue" | "plan";
+const TONES: Record<Tone, { color: string; tag: string; ink: string }> = {
+  purple: { color: PURPLE, tag: "tag-purple", ink: "!text-[#0b0b0c]" },
+  blue: { color: BLUE, tag: "tag-blue-soft", ink: "!text-[#0b0b0c]" },
+  // The Grail spotlight wears the Newest set tag (the owner's pick): plan blue, white text.
+  plan: { color: "#2F5BFF", tag: "tag-blue", ink: "" },
 };
 
 const pictured = (hit: ExploreProduct) => withEditionArt(hit.product, hit.printing);
@@ -112,7 +114,7 @@ function SpotlightPanel({ tag, tone, icon: Icon, backdrop, title, line, center, 
     <section className="relative isolate overflow-hidden rounded-[24px] border border-white/12 bg-[#080808] sm:max-w-xl">
       {backdrop && <img src={backdrop} alt="" aria-hidden loading="lazy" className="absolute inset-0 -z-10 h-full w-full scale-[1.4] object-cover opacity-45 blur-[40px]" />}
       <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(to_bottom,rgb(0_0_0/0.05),rgb(0_0_0/0.5),rgb(0_0_0/0.92))]" />
-      <span className={cn("tag-skew absolute left-4 top-4 z-10 !text-[#0b0b0c]", t.tag)}>
+      <span className={cn("tag-skew absolute left-4 top-4 z-10", t.ink, t.tag)}>
         <Icon className="size-3" /> {tag}
       </span>
       <div className="relative flex justify-center pb-[22px] pt-[52px]">
@@ -168,7 +170,7 @@ export function CardSpotlight({ hit }: { hit: HomeHit }) {
   return (
     <SpotlightPanel
       tag="Grail spotlight"
-      tone="purple"
+      tone="plan"
       icon={Sparkles}
       backdrop={p.imageUrl ?? null}
       title={shortCardName(p.name)}
