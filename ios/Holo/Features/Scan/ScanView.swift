@@ -858,13 +858,23 @@ struct ScanListRow: View {
 /// corners, and how to scan. Still: nothing moves.
 private struct EmptyScanTray: View {
     var body: some View {
-        // The latest scan's layout (LatestScan) with nothing in it yet: an empty card-shaped
-        // tile with the lime corners where the picture goes, and the how-to in the panel.
+        // The latest scan's layout (LatestScan) with nothing in it yet: a quiet card-shaped tile
+        // with the Corodex mark where the picture goes (the dashed edge and lime corners were too
+        // busy: the owner's call), and the how-to in the panel.
         HStack(alignment: .top, spacing: 12) {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(Color.white.opacity(0.06))
-                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.white.opacity(0.16), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
-                .overlay(ScanCorners(radius: 9).stroke(Theme.lime, style: StrokeStyle(lineWidth: 2, lineCap: .round)).padding(10))
+            let tile = RoundedRectangle(cornerRadius: 9, style: .continuous)
+            tile
+                .fill(LinearGradient(colors: [Color.white.opacity(0.09), Color.white.opacity(0.03)], startPoint: .top, endPoint: .bottom))
+                .overlay {
+                    RadialGradient(colors: [Theme.lime.opacity(0.12), .clear], center: .center, startRadius: 0, endRadius: 80)
+                        .clipShape(tile)
+                }
+                .overlay {
+                    Image("LaunchLogo").resizable().interpolation(.high).scaledToFit()
+                        .frame(width: 64, height: 64)
+                        .opacity(0.6)
+                }
+                .overlay(tile.strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
                 .frame(width: 128, height: 178)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Tap to scan").font(.geist(18, .semibold)).foregroundStyle(.white)
