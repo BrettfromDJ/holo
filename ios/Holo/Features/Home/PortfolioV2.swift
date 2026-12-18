@@ -56,17 +56,22 @@ struct CSSLinear: View {
 
     var body: some View {
         GeometryReader { g in
-            let w = g.size.width, h = g.size.height
-            let a = angle * .pi / 180
-            let dx = sin(a), dy = -cos(a)
-            let half = (abs(w * sin(a)) + abs(h * cos(a))) / 2
-            let cx = w / 2, cy = h / 2
-            LinearGradient(
-                stops: stops,
-                startPoint: UnitPoint(x: (cx - dx * half) / max(w, 1), y: (cy - dy * half) / max(h, 1)),
-                endPoint: UnitPoint(x: (cx + dx * half) / max(w, 1), y: (cy + dy * half) / max(h, 1))
-            )
+            let ends = Self.ends(angle: angle, size: g.size)
+            LinearGradient(stops: stops, startPoint: ends.0, endPoint: ends.1)
         }
+    }
+
+    /// Where CSS puts the gradient line's ends for this angle and box.
+    static func ends(angle: Double, size: CGSize) -> (UnitPoint, UnitPoint) {
+        let w = Double(max(size.width, 1))
+        let h = Double(max(size.height, 1))
+        let a: Double = angle * Double.pi / 180
+        let dx: Double = sin(a)
+        let dy: Double = -cos(a)
+        let half: Double = (abs(w * dx) + abs(h * dy)) / 2
+        let start = UnitPoint(x: (w / 2 - dx * half) / w, y: (h / 2 - dy * half) / h)
+        let end = UnitPoint(x: (w / 2 + dx * half) / w, y: (h / 2 + dy * half) / h)
+        return (start, end)
     }
 }
 
@@ -411,8 +416,9 @@ private struct V2HeroBackground: View {
             Canvas { ctx, _ in
                 let size = CGSize(width: 46 * u, height: 64 * u)
                 for n in 0..<23 {
-                    let c = CGPoint(x: 102 * u - 1.4 * CGFloat(n) * u, y: 53 * u + 1.45 * CGFloat(n) * u)
-                    let angle = (34 - 2.7 * Double(n)) * .pi / 180
+                    let k = CGFloat(n)
+                    let c = CGPoint(x: (102 - 1.4 * k) * u, y: (53 + 1.45 * k) * u)
+                    let angle: CGFloat = (34 - 2.7 * k) * CGFloat.pi / 180
                     let rect = CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height)
                         .insetBy(dx: 0.15 * u, dy: 0.15 * u)
                     let path = Path(roundedRect: rect, cornerRadius: 5 * u, style: .continuous)
@@ -694,13 +700,14 @@ private struct V2Dial: View, Equatable {
                     return mix(b.0.ring.0, b.0.ring.1, t)
                 }
                 for k in 0..<50 {
-                    let start = (1 + Double(k) * 7.2) * .pi / 180
-                    let end = start + 5.8 * .pi / 180
+                    let deg: Double = 1 + Double(k) * 7.2
+                    let start: Double = deg * Double.pi / 180
+                    let end: Double = start + 5.8 * Double.pi / 180
                     var p = Path()
                     p.addArc(center: c, radius: outer, startAngle: .radians(start - .pi / 2), endAngle: .radians(end - .pi / 2), clockwise: false)
                     p.addArc(center: c, radius: inner, startAngle: .radians(end - .pi / 2), endAngle: .radians(start - .pi / 2), clockwise: true)
                     p.closeSubpath()
-                    let mid = (Double(k) * 7.2 + 1 + 2.9) / 360
+                    let mid: Double = (deg + 2.9) / 360
                     ctx.fill(p, with: .color(color(mid)))
                 }
             }
@@ -717,9 +724,8 @@ private struct V2Dial: View, Equatable {
     private func mix(_ a: UInt32, _ b: UInt32, _ t: Double) -> Color {
         func ch(_ v: UInt32, _ s: UInt32) -> Double { Double((v >> s) & 0xFF) / 255 }
         let t = min(max(t, 0), 1)
-        return Color(.sRGB, red: ch(a, 16) + (ch(b, 16) - ch(a, 16)) * t,
-                     green: ch(a, 8) + (ch(b, 8) - ch(a, 8)) * t,
-                     blue: ch(a, 0) + (ch(b, 0) - ch(a, 0)) * t, opacity: 1)
+        func lerp(_ s: UInt32) -> Double { ch(a, s) + (ch(b, s) - ch(a, s)) * t }
+        return Color(.sRGB, red: lerp(16), green: lerp(8), blue: lerp(0), opacity: 1)
     }
 }
 
@@ -862,7 +868,8 @@ struct V2Performance: View {
             // Three dashed lines with their values on the right.
             GeometryReader { g in
                 ForEach(Array(scale.ticks.enumerated()), id: \.offset) { i, t in
-                    let y = g.size.height * [0.76, 0.47, 0.18][i]
+                    let fractions: [CGFloat] = [0.76, 0.47, 0.18]
+                    let y: CGFloat = g.size.height * fractions[i]
                     Path { p in p.move(to: CGPoint(x: 0, y: y)); p.addLine(to: CGPoint(x: g.size.width, y: y)) }
                         .stroke(Color.white.opacity(31 / 255), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
                     Text(V2PlotScale.label(t)).font(.inter(2.8 * u)).tracking(-0.035 * 2.8 * u).foregroundStyle(Color(hex: 0xB7AFC4))
@@ -875,8 +882,9 @@ struct V2Performance: View {
             // The dot where the line ends (or where your finger is), with its value above.
             if let shown {
                 GeometryReader { g in
-                    let x = g.size.width * CGFloat(shown.date.timeIntervalSince(x0) / x1.timeIntervalSince(x0))
-                    let y = g.size.height * scale.y(shown.value)
+                    let fx = CGFloat(shown.date.timeIntervalSince(x0) / x1.timeIntervalSince(x0))
+                    let x: CGFloat = g.size.width * fx
+                    let y: CGFloat = g.size.height * scale.y(shown.value)
                     V2Dot(value: shown.value)
                         .position(x: min(max(x, 0), g.size.width), y: y)
                 }
@@ -978,9 +986,10 @@ private struct V2Line: View, Equatable {
 
     var body: some View {
         Canvas { ctx, size in
-            let span = x1.timeIntervalSince(x0)
-            let pts = days.map { d in
-                CGPoint(x: size.width * CGFloat(d.date.timeIntervalSince(x0) / span), y: size.height * scale.y(d.value))
+            let span: Double = x1.timeIntervalSince(x0)
+            let pts: [CGPoint] = days.map { d -> CGPoint in
+                let fx = CGFloat(d.date.timeIntervalSince(x0) / span)
+                return CGPoint(x: size.width * fx, y: size.height * scale.y(d.value))
             }
             guard let first = pts.first, let last = pts.last else { return }
             var line = Path()
@@ -1224,6 +1233,12 @@ private struct V2MoveCard: View {
     }
 }
 
+/// CSS `skewX(-15deg)` about the middle of a box `h` tall.
+private func skew(_ h: CGFloat) -> CGAffineTransform {
+    let t: CGFloat = -0.267949 // tan(-15°)
+    return CGAffineTransform(a: 1, b: 0, c: t, d: 1, tx: -t * h / 2, ty: 0)
+}
+
 /// The star card's thin elliptical rings, slanted, fading in towards the right.
 private struct V2Orbit: View {
     var body: some View {
@@ -1239,7 +1254,7 @@ private struct V2Orbit: View {
                 }
             }
             .mask(CSSLinear(angle: 100, stops: [.init(color: .clear, location: 0.55), .init(color: .black.opacity(0.6), location: 1)]))
-            .transformEffect(CGAffineTransform(a: 1, b: 0, c: tan(-15 * .pi / 180), d: 1, tx: -tan(-15 * .pi / 180) * h / 2, ty: 0))
+            .transformEffect(skew(h))
         }
     }
 }
@@ -1252,7 +1267,7 @@ private struct V2Stripes: View {
         GeometryReader { g in
             let w = g.size.width, h = g.size.height
             Canvas { ctx, _ in
-                let a = 119 * Double.pi / 180
+                let a: CGFloat = 119 * CGFloat.pi / 180
                 let d = CGPoint(x: sin(a), y: -cos(a))
                 let n = CGPoint(x: -d.y, y: d.x)
                 let gap = 2.9 * u
@@ -1268,7 +1283,7 @@ private struct V2Stripes: View {
                 ctx.stroke(p, with: .color(.white.opacity(0xBB / 255.0)), lineWidth: 0.15 * u)
             }
             .mask(CSSLinear(angle: 100, stops: [.init(color: .clear, location: 0.55), .init(color: .black.opacity(0.6), location: 1)]))
-            .transformEffect(CGAffineTransform(a: 1, b: 0, c: tan(-15 * .pi / 180), d: 1, tx: -tan(-15 * .pi / 180) * h / 2, ty: 0))
+            .transformEffect(skew(h))
         }
     }
 }
@@ -1282,9 +1297,10 @@ private struct V2Spark: View, Equatable {
         Canvas { ctx, size in
             guard values.count > 1, let lo = values.min(), let hi = values.max() else { return }
             let span = max(hi - lo, 0.0001)
-            let pts = values.enumerated().map { i, v in
-                CGPoint(x: size.width * CGFloat(i) / CGFloat(values.count - 1),
-                        y: size.height * (0.88 - 0.8 * CGFloat((v - lo) / span)))
+            let last = CGFloat(values.count - 1)
+            let pts: [CGPoint] = values.enumerated().map { i, v -> CGPoint in
+                let f = CGFloat((v - lo) / span)
+                return CGPoint(x: size.width * CGFloat(i) / last, y: size.height * (0.88 - 0.8 * f))
             }
             var line = Path()
             line.addLines(pts)
