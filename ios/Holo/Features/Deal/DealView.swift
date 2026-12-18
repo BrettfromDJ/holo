@@ -857,11 +857,8 @@ private struct DealBackdrop: View {
     var second: Color = Theme.planBlue
 
     var body: some View {
-        ZStack {
-            GridPattern(step: 36, opacity: 0.05)
-            RadialGradient(colors: [accent.opacity(0.18), .clear], center: UnitPoint(x: 0.2, y: 0.3), startRadius: 0, endRadius: 260)
-            RadialGradient(colors: [second.opacity(0.18), .clear], center: UnitPoint(x: 0.9, y: 0.5), startRadius: 0, endRadius: 240)
-        }
+        // The Deal Aurora: the page's colour into the deal type's.
+        Aurora(first: accent, second: second, hint: Theme.purple, strength: 0.7)
         .frame(height: 520)
         .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.6), .init(color: .clear, location: 1)],
                              startPoint: .top, endPoint: .bottom))

@@ -49,7 +49,7 @@ struct ListsView: View {
             // The first row starts just under the title (no tall gap above the list).
             .contentMargins(.top, 4, for: .scrollContent)
             .scrollContentBackground(.hidden)
-            .background(Theme.background)
+            .auroraBackground(Theme.blue, Theme.lime, hint: Theme.purple, leaning: false)
             .overlay { emptyState }
             // Prices for cards added to either list since the collection loaded.
             .task(id: store.watchlist.count + store.wishlist.count) {

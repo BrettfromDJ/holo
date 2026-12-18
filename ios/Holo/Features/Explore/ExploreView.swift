@@ -1127,16 +1127,8 @@ struct StatTile: View {
 /// The lit grid and soft glows behind the top of each Explore page.
 private struct ExploreBackdrop: View {
     var body: some View {
-        // Aurora (the owner's pick, option 2): one soft blue-to-purple ribbon running down across
-        // the top, a hint of lime on the right; no grid. Still, no motion.
-        ZStack {
-            LinearGradient(stops: [.init(color: .clear, location: 0.18),
-                                   .init(color: Theme.blue.opacity(0.35), location: 0.38),
-                                   .init(color: Theme.purple.opacity(0.32), location: 0.55),
-                                   .init(color: .clear, location: 0.75)],
-                           startPoint: UnitPoint(x: 0.33, y: 0), endPoint: UnitPoint(x: 0.67, y: 1))
-            RadialGradient(colors: [Theme.lime.opacity(0.12), .clear], center: UnitPoint(x: 0.75, y: 0.3), startRadius: 0, endRadius: 200)
-        }
+        // Aurora (the owner's pick, option 2): blue to purple, a hint of lime.
+        Aurora()
         .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.7), .init(color: .clear, location: 1)],
                              startPoint: .top, endPoint: .bottom))
         // Up past the status bar, so no black band shows at the very top.

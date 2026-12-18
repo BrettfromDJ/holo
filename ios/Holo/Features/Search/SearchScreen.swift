@@ -263,7 +263,7 @@ struct SearchScreen: View {
                 // Thumbnails, decoded off the main thread: scrolling never decodes full-size photos.
                 .imageMaxPixel(360)
             }
-            .background(Theme.background)
+            .auroraBackground(Theme.planBlue, Theme.purple)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: String.self) { ProductDetailView(productId: $0) }
             .task(id: trimmed) { await search() }

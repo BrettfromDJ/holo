@@ -563,11 +563,7 @@ struct DealHistoryView: View {
         .background {
             ZStack(alignment: .top) {
                 Theme.background
-                ZStack {
-                    GridPattern(step: 36, opacity: 0.05)
-                    RadialGradient(colors: [Theme.lime.opacity(0.2), .clear], center: UnitPoint(x: 0.2, y: 0.35), startRadius: 0, endRadius: 300)
-                    RadialGradient(colors: [Theme.planBlue.opacity(0.2), .clear], center: UnitPoint(x: 0.95, y: 0.55), startRadius: 0, endRadius: 280)
-                }
+                Aurora(first: Theme.lime, second: Theme.blue, hint: Theme.purple, strength: 0.7, leaning: false)
                 .frame(height: 520)
                 .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.55), .init(color: .clear, location: 1)],
                                      startPoint: .top, endPoint: .bottom))

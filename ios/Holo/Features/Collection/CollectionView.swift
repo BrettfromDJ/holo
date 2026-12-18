@@ -1032,12 +1032,8 @@ private struct CategoryBanner: View, Equatable {
 /// and blue glows, fading out toward the holdings.
 struct CollectionBackdrop: View {
     var body: some View {
-        ZStack {
-            GridPattern(step: 36, opacity: 0.05)
-            glow(Theme.lime, 0.22, at: UnitPoint(x: 0.2, y: 0.42), r: 260)
-            glow(Theme.planPink, 0.18, at: UnitPoint(x: 0.85, y: 0.2), r: 220)
-            glow(Theme.planBlue, 0.18, at: UnitPoint(x: 0.75, y: 0.72), r: 220)
-        }
+        // Cards' Aurora: lime into plan blue, a hint of purple.
+        Aurora(first: Theme.lime, second: Theme.planBlue, hint: Theme.purple, strength: 0.75, hintAt: UnitPoint(x: 0.85, y: 0.2))
         .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.7), .init(color: .clear, location: 1)],
                              startPoint: .top, endPoint: .bottom))
         .allowsHitTesting(false)
