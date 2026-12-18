@@ -75,15 +75,16 @@ struct SearchScan {
     static let collection = SearchScan { Router.shared.scanRequest += 1 }
 }
 
-/// The scan icon inside a search box: lime viewfinder, a comfortable tap target.
+/// The scan icon inside a search box: a quiet camera (white 60%, like the search prompt; was
+/// lime, the owner's call), a comfortable tap target.
 struct ScanIconButton: View {
     var scan: SearchScan
 
     var body: some View {
         Button(action: scan.action) {
             Image(systemName: "camera")
-                .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(Theme.lime)
+                .font(.system(size: 17, weight: .regular))
+                .foregroundStyle(Theme.muted)
                 .frame(width: 36, height: 40)
                 .contentShape(Rectangle())
         }
