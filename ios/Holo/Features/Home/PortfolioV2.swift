@@ -1085,11 +1085,12 @@ private struct V2SpotArt: View {
                 ProductImage(product: holding.product, cornerRadius: 0, caption: false)
                     .frame(width: width, height: width * 1.15)
             } else if holding.identity.isGraded {
+                // Kept short enough to stay above the star card's strip.
                 HoldingArt(product: holding.product, identity: holding.identity, cornerRadius: 4, caption: false)
-                    .frame(width: width * 0.9, height: width * 1.45)
+                    .frame(width: width * 0.66, height: width * 0.66 * 1.6)
             } else {
                 HoldingArt(product: holding.product, identity: holding.identity, cornerRadius: 4, caption: false)
-                    .frame(width: width * 0.8, height: width * 0.8 * 1.395)
+                    .frame(width: width * 0.75, height: width * 0.75 * 1.395)
             }
         }
     }
@@ -1386,9 +1387,8 @@ struct V2Recent: View {
         return ZStack {
             Color(hex: 0x100C17)
             // The glow from the top right, the ellipse the design's "at 70% 25%" draws.
-            EllipticalGradient(stops: [stop(glow, 0), stop(glow, 1, 0)], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
-                .frame(width: 18.24 * u * 2.2, height: 16.63 * u * 2.2)
-                .position(x: w * 0.7, y: h * 0.25)
+            EllipticalGradient(stops: [stop(glow, 0), stop(glow, 1, 0)], center: UnitPoint(x: 0.7, y: 0.25),
+                               startRadiusFraction: 0, endRadiusFraction: 1.15)
             Group {
                 if sealed {
                     ProductImage(product: item.product, cornerRadius: 0, caption: false)
