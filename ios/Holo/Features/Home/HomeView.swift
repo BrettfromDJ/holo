@@ -748,11 +748,6 @@ private struct PerformanceSection: View {
                     if let old, let a = monthOf[old], let b = monthOf[new], a != b { return .impact(flexibility: .soft, intensity: 0.7) }
                     return .selection
                 }
-                if let end = days.last {
-                    Text("Daily closing values · \(Format.money(end.value)) on \(end.date.formatted(date: .abbreviated, time: .omitted))")
-                        .font(.geist(12)).foregroundStyle(Theme.muted)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                }
             }
         }
         .task(id: key) { prepare() }
