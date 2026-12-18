@@ -4,7 +4,6 @@ import { useEffect, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Reveal } from "@/components/motion/reveal";
 import { RecentTimeline } from "@/components/overview/boards";
-import { BudgetCard } from "@/components/overview/budget-card";
 import { HypeHeading, HypeHero } from "@/components/overview/hype-hero";
 import { ReleaseReminders } from "@/components/overview/release-reminders";
 import { Shelf, Spotlight } from "@/components/overview/sections";
@@ -19,7 +18,7 @@ import { usePortfolio, useStore } from "@/lib/store/collection-store";
 
 /**
  * Collection's Summary (what Overview was; the app's `HomeView`): the worth, the chart, the
- * budget, the star of the collection, the most valuable shelf and what you added lately.
+ * the star of the collection, the most valuable shelf and what you added lately.
  * No ticker, metric cards, movers or category plans (the owner's alignment with the app).
  */
 export function CollectionSummary({ onViewCards }: { onViewCards: () => void }) {
@@ -60,7 +59,6 @@ export function CollectionSummary({ onViewCards }: { onViewCards: () => void }) 
       </div>
 
       <div className="mt-8">
-        <BudgetCard />
         <PriceFreshness />
       </div>
 

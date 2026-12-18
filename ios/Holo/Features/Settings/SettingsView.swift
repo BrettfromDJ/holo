@@ -19,8 +19,6 @@ struct SettingsView: View {
     @AppStorage(ScanGame.key) private var scanGame = ScanGame.pokemon.rawValue
     @State private var dealSettings = false
     @State private var gradingCosts = false
-    @State private var editingBudget = false
-    @State private var budgetText = ""
     @State private var sharing = false
     @State private var deletingAccount = false
     @State private var deleteError: String?
@@ -89,10 +87,6 @@ struct SettingsView: View {
                     Button { gradingCosts = true } label: {
                         iconRow("checkmark.seal", Theme.lime, "Grading costs", value: Format.money(grading.costs.fee + grading.costs.shipping) + " a card")
                     }
-                    Button {
-                        budgetText = store.monthlyBudget.map { String(format: "%.0f", $0) } ?? ""
-                        editingBudget = true
-                    } label: { iconRow("wallet.pass", Theme.blue, "Monthly budget", value: store.monthlyBudget.map { Format.money($0) } ?? "None") }
                 } header: {
                     SectionTitle("Preferences")
                 }
@@ -280,14 +274,6 @@ struct SettingsView: View {
             .sheet(isPresented: $dealSettings) { DealRatesSheet() }
             .sheet(isPresented: $gradingCosts) { CostsSheet() }
             .sheet(isPresented: $sharing) { ShareCollectionSheet() }
-            .alert("Monthly budget", isPresented: $editingBudget) {
-                TextField("500", text: $budgetText).keyboardType(.decimalPad)
-                Button("Cancel", role: .cancel) {}
-                Button("Remove", role: .destructive) { Task { try? await store.setMonthlyBudget(nil) } }
-                Button("Save") { Task { try? await store.setMonthlyBudget(MoneyField.value(budgetText)) } }
-            } message: {
-                Text("What you plan to spend a month. Summary shows how much is\u{00A0}left.")
-            }
             .alert("Delete your account?", isPresented: $deletingAccount) {
                 Button("Cancel", role: .cancel) {}
                 Button("Delete everything", role: .destructive) { Task { await deleteAccount() } }

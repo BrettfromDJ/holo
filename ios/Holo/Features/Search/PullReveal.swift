@@ -37,7 +37,6 @@ struct PullReveal: View {
 
     var body: some View {
         let added = after - event.before
-        let overBudget = store.monthlyBudget.map { store.spentThisMonth - $0 }
         ZStack {
             Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
             Theme.background.opacity(0.55).ignoresSafeArea()
@@ -87,13 +86,6 @@ struct PullReveal: View {
                     if abs(added) >= 0.01 {
                         (Text(Format.signedMoney(added)).foregroundColor(Theme.up) + Text(" at today's price").foregroundColor(Theme.muted))
                             .font(.geist(13)).monospacedDigit()
-                    }
-                    if let over = overBudget, over > 0 {
-                        (Text("That puts you ").foregroundColor(Theme.muted) + Text(Format.money(over)).foregroundColor(Theme.down).fontWeight(.medium) + Text(" over your monthly budget").foregroundColor(Theme.muted))
-                            .font(.geist(12)).monospacedDigit()
-                            .padding(.horizontal, 12).padding(.vertical, 6)
-                            .background(Theme.surface2, in: Capsule())
-                            .padding(.top, 6)
                     }
                 }
                 .padding(.top, 14)

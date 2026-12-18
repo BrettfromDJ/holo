@@ -193,7 +193,7 @@ and say exactly what to run or click.
   when transactions change) and rebuilds the timeline off the main thread. Keep heavy math out of
   `body`; give scrubbable charts their own view so dragging doesn't redraw the page.
 - Shared data with the website: `holdings`, `transactions` (edits are corrections: `corrects_id`,
-  quantity 0 deletes), `watchlist_items`, `device_tokens`, `user_preferences.monthly_budget`, and
+  quantity 0 deletes), `watchlist_items`, `device_tokens`, `user_preferences.monthly_budget` (unused since the budget was removed), and
   `user_state` keys `wishlist`, `deal`, `deal-rates`, `deals`, `release-reminders`,
   `milestones-seen`, `grading-submissions`, `grading-costs`, `portfolio-main`, and the
   `shelves` / `portfolios` tables.
@@ -291,7 +291,7 @@ and say exactly what to run or click.
   Your lists come last as the same rows (`HomeListRows`). Home's other sections have no subtitle
   either. Plus "Your next favorite" (For you's
   picks of your favourite Pokémon) in the last slot on about one open in three; each opens `ThemePage`. For you keeps only
-  Finish your sets (50%+) and Your week's budget.
+  Finish your sets (50%+). The monthly budget feature was removed (the owner's call, Dec 2026), app and web: no budget card on Summary, no setting, no week's budget, no "over budget" line after adding; `user_preferences.monthly_budget` and the store code stay, unused.
 - Card artists: `products.artist` (migration `20261121000000_card_artists.sql`), filled from the
   free pokemontcg.io API once per set (`src/lib/server/artists.ts`, matched by set name/code and
   card number in `src/lib/artists.ts`; `catalog_sets.artists_synced_at`), run nightly from the

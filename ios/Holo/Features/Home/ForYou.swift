@@ -180,6 +180,8 @@ final class ForYouModel {
     /// round and round while there's room.
     @MainActor
     private func planWeek(store: CollectionStore) {
+        // The budget feature was removed (the owner's call): no week's budget card.
+        week = nil; return
         guard let budget = store.monthlyBudget ?? (store.demo != nil ? 400 : nil), budget > 0 else { week = nil; return }
         let cal = Calendar.current
         let now = Date()

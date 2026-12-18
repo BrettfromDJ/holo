@@ -795,7 +795,6 @@ private struct MetricGrid: View {
     var body: some View {
         let s = store.summary
         VStack(spacing: 12) {
-            BudgetCard(store: store)
             PriceFreshness(refreshedAt: store.pricesRefreshedAt, onReload: onReload)
         }
     }
@@ -849,97 +848,6 @@ private struct MetricCard: View {
         )
         .overlay(shape.strokeBorder(LinearGradient(colors: [tint.opacity(0.35), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.2)), lineWidth: 1))
         .contentShape(shape)
-    }
-}
-
-/// Spent this month against an optional monthly budget, with a bar, like the website.
-private struct BudgetCard: View {
-    var store: CollectionStore
-    @State private var editing = false
-    @State private var draft = ""
-    @State private var error: String?
-
-    var body: some View {
-        let spent = store.spentThisMonth
-        let budget = store.monthlyBudget
-        let remaining = budget.map { $0 - spent }
-        let used = budget.flatMap { $0 > 0 ? spent / $0 : nil }
-        let over = (remaining ?? 0) < 0
-        let near = !over && (used ?? 0) >= 0.85
-        let tone = over ? Theme.down : near ? Color(hex: 0xF5B544) : Color.white
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                Image(systemName: "wallet.bifold").font(.system(size: 15)).foregroundStyle(Theme.muted)
-                    .frame(width: 36, height: 36).background(RoundedRectangle(cornerRadius: 12).fill(Theme.surface2))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Spent in \(Date().formatted(.dateTime.month(.wide)))").font(.geist(12, .medium)).foregroundStyle(Theme.muted)
-                    HStack(spacing: 4) {
-                        Text(Format.money(spent)).font(.geist(15, .semibold))
-                        if let budget { Text("of \(Format.money(budget))").font(.geist(15)).foregroundStyle(Theme.muted) }
-                    }
-                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
-                }
-                Spacer(minLength: 8)
-                // Edit sits in the card's top-right corner.
-                Button {
-                    draft = budget.map { String(format: "%.0f", $0) } ?? ""
-                    editing = true
-                } label: {
-                    if budget != nil { Label("Edit", systemImage: "pencil") } else { Text("Set budget") }
-                }
-                .buttonStyle(Button3D(kind: .dark, fullWidth: false, height: 34))
-            }
-            if let remaining {
-                (Text(Format.money(abs(remaining))).fontWeight(.medium).foregroundStyle(tone)
-                    + Text(over ? " over budget" : " left").foregroundStyle(Theme.muted))
-                    .font(.geist(13)).monospacedDigit()
-            }
-            if let used {
-                GeometryReader { geo in
-                    Capsule().fill(Theme.surface2)
-                        .overlay(alignment: .leading) {
-                            Capsule().fill(tone).frame(width: geo.size.width * min(1, used))
-                        }
-                }
-                .frame(height: 6)
-                let projected = projection(spent)
-                if !over, spent > 0, let budget, projected > budget {
-                    Text("At this pace you'll spend about \(Format.money(projected)) this\u{00A0}month.").font(.geist(12)).foregroundStyle(Theme.subtle)
-                }
-            }
-            if let error { Text(error).font(.geist(12)).foregroundStyle(Theme.down) }
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .surface(radius: 22, padding: nil)
-        .alert("Monthly budget", isPresented: $editing) {
-            TextField("500", text: $draft).keyboardType(.decimalPad)
-            Button("Save") { save(Double(draft.filter { "0123456789.".contains($0) })) }
-            if budget != nil { Button("Remove", role: .destructive) { save(nil) } }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("How much you want to spend on cards each\u{00A0}month.")
-        }
-    }
-
-    private func projection(_ spent: Double) -> Double {
-        let cal = Calendar.current
-        let day = cal.component(.day, from: Date())
-        let days = cal.range(of: .day, in: .month, for: Date())?.count ?? 30
-        return spent / Double(max(day, 1)) * Double(days)
-    }
-
-    private func save(_ value: Double?) {
-        let v = value.flatMap { $0 > 0 ? ($0 * 100).rounded() / 100 : nil }
-        Task {
-            do {
-                error = nil
-                try await store.setMonthlyBudget(v)
-            } catch {
-                self.error = "Couldn't save your budget: \(error.localizedDescription)"
-            }
-        }
     }
 }
 
