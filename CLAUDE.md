@@ -135,7 +135,8 @@ and say exactly what to run or click.
 - No icons beside Home's section headings, and no crown on Top 10's No. 1 (removed). No lime bar beside section headings (removed). No dots beside card titles (removed).
 - Headings wrap balanced (no lone word on the last line): use `DisplayText` for Anton headings.
 - Sealed products sit in a dark rounded well shaped like their space (card-shaped in the hero
-  fan and collection tiles, square on the star card and card page). On the shelf they stand bare.
+  fan and collection tiles, square on the star card and card page).
+- Summary's Most valuable is a plain row of tiles (`ShelfSection` in `HomeView.swift`: 132pt art, name, worth and change under it); the shelf look (ledge, spotlights, price tags) was removed, the owner's call.
 - Graded copies render as a `Slab` (port of the web `Slab` in
   `src/components/product/product-image.tsx`).
 - Liquid Glass (iOS 26) wherever it fits: tab bar, pills, search field. Use

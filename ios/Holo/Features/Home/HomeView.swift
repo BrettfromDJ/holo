@@ -1183,154 +1183,78 @@ struct Sparkline: View {
     }
 }
 
-// MARK: - Shelf
+// MARK: - Most valuable
 
-/// Your most valuable pieces standing on a glass ledge, each with a price tag below.
+/// Your most valuable pieces as a plain row of tiles: the picture, its name, what it's worth
+/// and its change (the owner's call: no shelf, ledge or spotlights).
 private struct ShelfSection: View {
     var holdings: [HoldingView]
 
-    /// Item and stage sizes, as on the website's phone layout.
-    static let itemWidth: CGFloat = 150
-    static let stageHeight: CGFloat = 200
-    /// Room above the pieces so each one's spotlight fades out before the shelf's top edge
-    /// (the scroll view clips there, which cut the light off in a straight line).
-    static let topPad: CGFloat = 12
+    static let itemWidth: CGFloat = 132
+    static let artHeight: CGFloat = 184
 
     private var items: [HoldingView] {
         Array(holdings.filter { $0.value != nil }.sorted { ($0.value ?? 0) > ($1.value ?? 0) }.prefix(14))
     }
 
     var body: some View {
-        if !items.isEmpty { shelf }
-    }
-
-    private var shelf: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .lastTextBaseline) {
-                PageHeader(title: "Most valuable", subtitle: "Ranked by what they're worth today", size: 30)
-                Spacer()
-                Button {
-                    Router.shared.tabRequest = "collection"
-                } label: {
-                    HStack(spacing: 4) { Text("See all"); Image(systemName: "arrow.right").font(.system(size: 12, weight: .semibold)) }
-                        .font(.geist(13, .medium)).foregroundStyle(Theme.muted)
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.horizontal, 16)
-
-            // No box: the shelf runs edge to edge and fades into the page on every side.
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 24) {
-                    ForEach(Array(items.enumerated()), id: \.element.id) { i, h in
-                        ShelfItem(holding: h, rank: i + 1)
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .lastTextBaseline) {
+                    PageHeader(title: "Most valuable", size: 30)
+                    Spacer()
+                    Button {
+                        Router.shared.tabRequest = "collection"
+                    } label: {
+                        HStack(spacing: 4) { Text("See all"); Image(systemName: "arrow.right").font(.system(size: 12, weight: .semibold)) }
+                            .font(.geist(13, .medium)).foregroundStyle(Theme.muted)
                     }
+                    .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 24)
-                .padding(.top, Self.topPad)
-                .padding(.bottom, 16)
-                // The ledge runs the full length of the scroll, right where the pieces stand.
-                .background(alignment: .topLeading) {
-                    VStack(spacing: 0) {
-                        Rectangle()
-                            .fill(LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.08)], startPoint: .top, endPoint: .bottom))
-                            .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.4)).frame(height: 1) }
-                            .frame(height: 12)
-                        Rectangle().fill(.white.opacity(0.05)).frame(height: 8)
-                        LinearGradient(colors: [.black.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom).frame(height: 40)
+                .padding(.horizontal, 16)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(items) { h in ShelfItem(holding: h) }
                     }
-                    .padding(.top, Self.topPad + Self.stageHeight)
-                    .allowsHitTesting(false)
+                    .padding(.horizontal, 16)
                 }
             }
-            // Pieces fade out at the edges as they scroll away.
-            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.05),
-                                         .init(color: .black, location: 0.95), .init(color: .clear, location: 1)],
-                                 startPoint: .leading, endPoint: .trailing))
-            // Soft light from above, falling away to the page background.
-            .background(
-                RadialGradient(colors: [.white.opacity(0.06), .clear], center: UnitPoint(x: 0.5, y: 0.45), startRadius: 0, endRadius: 300)
-                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3),
-                                                 .init(color: .black, location: 0.7), .init(color: .clear, location: 1)],
-                                         startPoint: .top, endPoint: .bottom))
-                    .allowsHitTesting(false)
-            )
         }
     }
 }
 
-/// One piece standing on the shelf under its own spotlight, with its price tag hanging below.
+/// One tile: the picture (cards and slabs as they are, sealed in its well), then name, worth, change.
 private struct ShelfItem: View {
     @Environment(\.openHolding) private var openHolding
     var holding: HoldingView
-    var rank: Int
-
-    private var isCard: Bool { holding.product?.isSealed == false && holding.product?.imageURL != nil && !holding.identity.isGraded }
 
     var body: some View {
         Button { openHolding(holding.identity) } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                ZStack(alignment: .bottom) {
-                    // Spotlight from above: drawn in a square wider than its light (radius 110 in
-                    // 240), so it fades to nothing on every side and no edge ever cuts it.
-                    // Centred lower and a little tighter, so it fades out just inside the shelf's
-                    // top edge and the pieces can sit close under the heading.
-                    RadialGradient(colors: [.white.opacity(0.08), .clear], center: .center, startRadius: 0, endRadius: 96)
-                        .frame(width: 240, height: 240)
-                        .offset(y: -18)
-                        .frame(width: ShelfSection.itemWidth, height: ShelfSection.stageHeight, alignment: .top)
-                        .allowsHitTesting(false)
-                    // Contact shadow where it meets the ledge.
-                    Ellipse().fill(.black.opacity(0.6)).frame(width: ShelfSection.itemWidth * 0.7, height: 12).blur(radius: 6).offset(y: 6)
-                    art
-                }
-                .frame(width: ShelfSection.itemWidth, height: ShelfSection.stageHeight, alignment: .bottom)
-                .overlay(alignment: .topTrailing) {
-                    if holding.quantity > 1 {
-                        Text("×\(Int(holding.quantity))").font(.geist(11, .semibold)).monospacedDigit()
-                            .padding(.horizontal, 8).padding(.vertical, 2)
-                            .background(Capsule().fill(Theme.background.opacity(0.8)))
-                            .overlay(Capsule().strokeBorder(Theme.border))
+            VStack(alignment: .leading, spacing: 8) {
+                HoldingArt(product: holding.product, identity: holding.identity, cornerRadius: 6, caption: false)
+                    .frame(width: ShelfSection.itemWidth, height: ShelfSection.artHeight)
+                    .overlay(alignment: .topTrailing) {
+                        if holding.quantity > 1 {
+                            Text("×\(Int(holding.quantity))").font(.geist(11, .semibold)).monospacedDigit()
+                                .padding(.horizontal, 7).padding(.vertical, 2)
+                                .background(Capsule().fill(Theme.background.opacity(0.8)))
+                                .padding(6)
+                        }
                     }
-                }
-
-                // The price tag, hanging under the ledge.
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(String(format: "%02d", rank)).font(.mono(10, .medium)).foregroundStyle(Theme.subtle)
-                        Text(holding.product?.name ?? "").font(.geist(13, .medium)).lineLimit(1).foregroundStyle(.white)
-                    }
-                    HStack(spacing: 8) {
-                        Text(Format.money(holding.value)).font(.display(17)).tracking(-0.4).monospacedDigit().foregroundStyle(.white)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(holding.product?.name ?? "").font(.geist(13, .medium)).lineLimit(1).foregroundStyle(.white)
+                    HStack(spacing: 6) {
+                        Text(Format.money(holding.value)).font(.display(16)).tracking(-0.4).monospacedDigit().foregroundStyle(.white)
                             .lineLimit(1).minimumScaleFactor(0.7)
                         Spacer(minLength: 0)
-                        DeltaPill(ratio: holding.gainRatio, size: 12)
+                        DeltaPill(ratio: holding.gainRatio, size: 11)
                     }
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .frame(width: ShelfSection.itemWidth, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Theme.background.opacity(0.6)))
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.border))
-                .padding(.top, 26)
             }
+            .frame(width: ShelfSection.itemWidth, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-    }
-
-    /// Cards stand at 82% of the stage; sealed and slabs fill it, all resting on the ledge.
-    @ViewBuilder private var art: some View {
-        if holding.identity.isGraded {
-            HoldingArt(product: holding.product, identity: holding.identity, caption: false)
-                .frame(width: ShelfSection.itemWidth, height: ShelfSection.stageHeight, alignment: .bottom)
-        } else if isCard {
-            ProductImage(product: holding.product, cornerRadius: 5)
-                .frame(width: ShelfSection.itemWidth, height: ShelfSection.stageHeight * 0.82, alignment: .bottom)
-                .shadow(color: .black.opacity(0.45), radius: 12, y: 8)
-        } else {
-            ProductImage(product: holding.product, cornerRadius: 10)
-                .frame(width: ShelfSection.itemWidth, height: ShelfSection.stageHeight, alignment: .bottom)
-        }
     }
 }
 
