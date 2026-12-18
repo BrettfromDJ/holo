@@ -27,6 +27,18 @@ extension Font {
         return .custom(name, size: size)
     }
 
+    /// Inter, the Portfolio page's typeface (the owner's Coradex-V2 design).
+    static func inter(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        let name: String
+        switch weight {
+        case .bold, .heavy, .black: name = "Inter-Bold"
+        case .semibold: name = "Inter-SemiBold"
+        case .medium: name = "Inter-Medium"
+        default: name = "Inter-Regular"
+        }
+        return .custom(name, size: size)
+    }
+
     /// Geist Mono, for small uppercase labels ("TODAY", "COMING IN").
     static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         .custom(weight == .regular ? "GeistMono-Regular" : "GeistMono-Medium", size: size)

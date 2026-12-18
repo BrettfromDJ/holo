@@ -71,6 +71,10 @@ targets:
           - RobotoMono-Regular.ttf
           - RobotoMono-Medium.ttf
           - Anton-Regular.ttf
+          - Inter-Regular.ttf
+          - Inter-Medium.ttf
+          - Inter-SemiBold.ttf
+          - Inter-Bold.ttf
         NSCameraUsageDescription: Corodex uses the camera to scan your cards and look up their prices, and to photograph deals.
         ITSAppUsesNonExemptEncryption: false
         # Read by AppConfig.swift; values come from Config.xcconfig.

@@ -32,37 +32,31 @@ struct HomeView: View {
     /// The worth's make-up, for a tap on it.
     @State private var priceInfo: PriceInfo?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The status bar's height: the page runs up under it (the hero's light fills it).
+    @State private var topInset: CGFloat = 59
+    /// The design's unit, 1% of the page width.
+    @State private var unit: CGFloat = 4.02
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                // Summary / Cards, big, with the places menu on the right (no bar above).
-                CollectionTitles {
-                    Button { setMenu(!menuOpen) } label: {
-                        Image(systemName: menuOpen ? "xmark" : "line.3.horizontal").font(.system(size: 20, weight: .medium)).foregroundStyle(.white)
-                            .frame(width: 44, height: 44).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(menuOpen ? "Close menu" : "Menu")
-                }
-                .padding(.horizontal, 16)
-                // A little room above the search box (the owner's call; was -8).
-                .padding(.bottom, 4)
-                switch store.status {
-                case .idle, .loading:
-                    // First launch only (later launches open on the saved collection): dim, still shapes.
-                    LoadingPlaceholder(layout: .overview)
-                case let .failed(message):
-                    VStack(spacing: 12) {
-                        Text("Couldn't load your portfolio").font(.geist(17, .semibold))
-                        Text(message).font(.geist(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
-                        Button("Try again") { Task { await reload() } }.buttonStyle(Button3D(kind: .dark, fullWidth: false))
-                    }
-                    .padding(32)
-                case .ready:
-                    if store.holdings.isEmpty { empty } else { content }
+                if store.status == .ready, !store.holdings.isEmpty {
+                    content
+                } else {
+                    titles
                 }
             }
+            // The hero runs up under the status bar.
+            .ignoresSafeArea(edges: .top)
+            .background {
+                GeometryReader { g in
+                    Color.clear
+                        .onAppear { topInset = g.safeAreaInsets.top; unit = V2.unit(g.size.width) }
+                        .onChange(of: g.safeAreaInsets.top) { _, v in topInset = v }
+                        .onChange(of: g.size.width) { _, w in unit = V2.unit(w) }
+                }
+            }
+            .environment(\.v2u, unit)
             // No scroll bar beside the placeholder while loading.
             .scrollIndicators(store.status == .ready ? .automatic : .hidden)
             // A tap on this tab (from anywhere) closes pushed pages and scrolls back to the top.
@@ -73,7 +67,7 @@ struct HomeView: View {
                 Router.shared.openMasterSets = false
                 path.append(MorePage.masterSets)
             }
-            .background(Theme.background)
+            .background(V2.bg)
             .imageMaxPixel(720)
             .replaysAnimations()
             .tabBarClearance()
@@ -187,59 +181,71 @@ struct HomeView: View {
         }
     }
 
-    private var content: some View {
-        // Lazy: sections below the screen (charts, shelf, movers) are only built as they scroll
-        // into view, so opening or coming back to Home is quick.
-        LazyVStack(alignment: .leading, spacing: 44) {
-            VStack(spacing: 18) {
-                if let demo = store.demo {
-                    // A reminder that this is a made-up collection (switch it in Account).
-                    Button { account = true } label: {
-                        HStack(spacing: 6) {
-                            SkewTag(text: "Demo", color: Theme.planPink, textColor: .white)
-                            Text("\(demo.title) · made-up prices, nothing is\u{00A0}saved").font(.geist(12)).foregroundStyle(Theme.muted)
-                            Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.subtle)
-                        }
-                    }
-                    .buttonStyle(.plain)
+    /// Loading, a failed load or nothing yet: Summary / Cards at the top, then the state.
+    private var titles: some View {
+        VStack(spacing: 0) {
+            CollectionTitles {
+                Button { setMenu(!menuOpen) } label: {
+                    Image(systemName: menuOpen ? "xmark" : "line.3.horizontal").font(.system(size: 20, weight: .medium)).foregroundStyle(.white)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
-                // (The Pulse ticker was here: market news belongs on Home, not over your own numbers.)
-                // Opens search with the keyboard already up.
-                SearchFieldButton(prompt: "Search any card or sealed product", scan: .collection) { search = true }
-                    .padding(.horizontal, 16)
-                    // Only reports when it crosses under the top bar, not on every scroll frame.
-                    .onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY < 100 } action: { tucked in
-                        withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { searchTucked = tucked }
-                    }
-                // Only when something needs you (a watched card hit its target, cards at the
-                // grader); otherwise nothing at all, not even the gap.
-                let alerts = HomeAlert.collect(store: store, grading: grading)
-                if !alerts.isEmpty {
-                    HomeAlertsStrip(alerts: alerts) { target in
-                        switch target {
-                        case let .product(id): path.append(id)
-                        case .grading: path.append(MorePage.grading)
-                        }
-                    }
-                }
-                Hero(store: store, spread: refreshing, onAdd: { Router.shared.addMenu = true },
-                     onToday: { todayOpen = true },
-                     onWorth: { priceInfo = worthBreakdown },
-                     onPinned: { _ in })
+                .buttonStyle(.plain)
+                .accessibilityLabel(menuOpen ? "Close menu" : "Menu")
             }
-            // Closer to the hero's Add button than the page's usual section gap (44 + the hero's 12).
-            PerformanceSection(store: store).padding(.horizontal, 16).padding(.top, -24).reveal()
-            MovingToday(store: store).reveal()
-            Spotlight(store: store).padding(.horizontal, 16).reveal()
-            ShelfSection(holdings: store.holdings).reveal()
-            // (Where your value sits moved out: Analytics' By product type covers it.)
-            RecentSection(items: store.recentPurchases()).padding(.horizontal, 16).reveal()
-
+            .padding(.horizontal, 16)
+            .padding(.bottom, 4)
+            switch store.status {
+            case .idle, .loading:
+                // First launch only (later launches open on the saved collection): dim, still shapes.
+                LoadingPlaceholder(layout: .overview)
+            case let .failed(message):
+                VStack(spacing: 12) {
+                    Text("Couldn't load your portfolio").font(.geist(17, .semibold))
+                    Text(message).font(.geist(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+                    Button("Try again") { Task { await reload() } }.buttonStyle(Button3D(kind: .dark, fullWidth: false))
+                }
+                .padding(32)
+            case .ready:
+                empty
+            }
         }
-        .padding(.top, 4)
-        .padding(.bottom, 40)
+        .padding(.top, topInset)
     }
 
+    /// Summary, the owner's Coradex-V2 design: the hero, your top 10, the mix, performance,
+    /// highlights and what you added recently.
+    private var content: some View {
+        let u = unit
+        return LazyVStack(alignment: .leading, spacing: 0) {
+            V2Hero(store: store, topInset: topInset,
+                   onSearch: { search = true },
+                   onScan: onScan,
+                   onMenu: { setMenu(true) },
+                   onWorth: { priceInfo = worthBreakdown },
+                   onToday: { todayOpen = true })
+            // Only when something needs you (a watched card hit its target, cards at the
+            // grader); otherwise nothing at all, not even the gap.
+            let alerts = HomeAlert.collect(store: store, grading: grading)
+            if !alerts.isEmpty {
+                HomeAlertsStrip(alerts: alerts) { target in
+                    switch target {
+                    case let .product(id): path.append(id)
+                    case .grading: path.append(MorePage.grading)
+                    }
+                }
+                .padding(.bottom, 6 * u)
+            }
+            V2TopTen(holdings: store.holdings)
+            Group {
+                V2Mix(holdings: store.holdings)
+                V2Performance(store: store)
+                V2Highlights(store: store)
+                V2Recent(items: store.recentPurchases())
+            }
+            .padding(.horizontal, 5.5 * u)
+        }
+        .padding(.bottom, 12 * u)
+    }
 
     private var empty: some View {
         EmptyPage(title: "Nothing here yet", line: "Scan a card to see what it's worth.", action: "Scan a card",

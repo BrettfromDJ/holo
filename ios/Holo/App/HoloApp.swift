@@ -305,9 +305,9 @@ struct MainTabView: View {
             if !router.tabBarHidden && !(tab == .deal && router.dealDocked) {
             HoloTabBar(
                 items: [
-                    .init(tab: .collection, title: "Portfolio", icon: "square.grid.2x2"),
-                    .init(tab: .explore, title: "Explore", icon: "safari"),
-                    .init(tab: .deal, title: "Deal", icon: "arrow.left.arrow.right", iconSize: 17),
+                    .init(tab: .collection, title: "Portfolio", icon: "v2.tiles"),
+                    .init(tab: .explore, title: "Explore", icon: "safari", iconSize: 19),
+                    .init(tab: .deal, title: "Deal", icon: "arrow.left.arrow.right", iconSize: 18),
                 ],
                 selection: $tab,
                 plusOpen: adding,

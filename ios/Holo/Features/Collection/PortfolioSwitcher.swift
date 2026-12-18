@@ -13,10 +13,23 @@ struct PortfolioSwitcher: View {
     @State private var name = ""
     @State private var proPaywall: ProReason?
     @State private var error: String?
+    /// The Summary hero's look (the owner's Coradex-V2 design): the portfolio symbol, the name
+    /// big and bold, a small chevron; no glass.
+    var hero = false
+    @Environment(\.v2u) private var u
 
     var body: some View {
         VStack(spacing: 4) {
             Button { Haptics.tap(); open = true } label: {
+                if hero {
+                    HStack(spacing: 2.7 * u) {
+                        V2PortfolioSymbol()
+                        Text(groups.name(of: groups.selected)).inter(4.4, .bold).foregroundStyle(.white).lineLimit(1)
+                        V2Chevron()
+                    }
+                    .frame(height: 10 * u)
+                    .contentShape(Rectangle())
+                } else {
                 HStack(spacing: 6) {
                     Image(systemName: "folder").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.muted)
                     Text(groups.name(of: groups.selected)).font(.geist(14, .medium)).foregroundStyle(.white).lineLimit(1)
@@ -26,6 +39,7 @@ struct PortfolioSwitcher: View {
                 .frame(height: 32)
                 .liquidGlass(in: Capsule(), interactive: true)
                 .contentShape(Capsule())
+                }
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Portfolio: \(groups.name(of: groups.selected))")

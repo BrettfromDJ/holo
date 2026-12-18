@@ -25,12 +25,17 @@ struct HoloTabBar<Tab: Hashable>: View {
             ForEach(Array(items.prefix(items.count - items.count / 2).enumerated()), id: \.offset) { _, item in button(item) }
             // Search, a plain item like the rest (a × while the add menu is open).
             Button(action: onPlus) {
-                VStack(spacing: 4) {
-                    Image(systemName: plusOpen ? "xmark" : "magnifyingglass").font(.system(size: 20, weight: .regular))
-                        .foregroundStyle(plusOpen ? .white : Theme.muted)
-                        .contentTransition(.symbolEffect(.replace))
-                        .frame(height: 26)
-                    Text(plusOpen ? "Close" : "Search").font(.geist(11, .medium)).foregroundStyle(plusOpen ? .white : Theme.muted)
+                VStack(spacing: 6) {
+                    Group {
+                        if plusOpen {
+                            Image(systemName: "xmark").font(.system(size: 17, weight: .medium))
+                        } else {
+                            V2LensIcon(size: 20).foregroundStyle(Self.idle)
+                        }
+                    }
+                    .foregroundStyle(plusOpen ? .white : Self.idle)
+                    .frame(width: 20, height: 20)
+                    Text(plusOpen ? "Close" : "Search").font(.inter(11.7)).tracking(-0.23).foregroundStyle(plusOpen ? .white : Self.idle)
                 }
                 .frame(maxWidth: .infinity)
                 .contentShape(Rectangle())
@@ -40,20 +45,28 @@ struct HoloTabBar<Tab: Hashable>: View {
             .accessibilityIdentifier("tab-search")
             ForEach(Array(items.suffix(items.count / 2).enumerated()), id: \.offset) { _, item in button(item) }
         }
-        .padding(.horizontal, 6)
-        .frame(height: 64)
-        .liquidGlass(in: Capsule(), tint: Theme.background.opacity(0.4))
-        // The shadow comes from a plain capsule behind the glass, not from the glass itself (a
-        // shadow over glass is redrawn whenever what's under the glass moves, on every scroll).
-        .background(Capsule().fill(Color.black.opacity(0.01)).shadow(color: .black.opacity(0.45), radius: 18, y: 8))
-        // A faint hairline edge (no glow).
+        .padding(.horizontal, 16)
+        .frame(height: 63)
+        // The owner's Coradex-V2 bar: a dark slate fill, a hairline edge, a faint light along the top.
+        .background(
+            Capsule().fill(LinearGradient(colors: [Color(hex: 0x1D1E29), Color(hex: 0x13141B)], startPoint: .top, endPoint: .bottom))
+                .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
+        )
         .overlay {
-            Capsule().strokeBorder(Color.white.opacity(0.1), lineWidth: 1).allowsHitTesting(false)
+            ZStack {
+                Capsule().strokeBorder(Color.white.opacity(20 / 255), lineWidth: 1)
+                Capsule().strokeBorder(Color.white.opacity(24 / 255), lineWidth: 1).padding(1)
+                    .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.12)))
+            }
+            .allowsHitTesting(false)
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 22)
         .padding(.bottom, 2)
         .ignoresSafeArea(.keyboard)
     }
+
+    /// Labels and icons not selected (the design's #bdb7ca).
+    static var idle: Color { Color(hex: 0xBDB7CA) }
 
     /// Room to leave under each page so its last card scrolls clear of the bar.
     static var clearance: CGFloat { 96 }
@@ -66,15 +79,21 @@ struct HoloTabBar<Tab: Hashable>: View {
             selection = item.tab
             onTap(item.tab)
         } label: {
-            VStack(spacing: 4) {
-                Image(systemName: item.icon).font(.system(size: item.iconSize, weight: on ? .semibold : .regular))
-                    .foregroundStyle(on ? Theme.lime : Theme.muted)
-                    .frame(height: 26)
-                    .overlay {
-                        SparkBurst(trigger: sparks[key] ?? 0, count: 10, spread: 22)
-                            .frame(width: 70, height: 70)
+            VStack(spacing: 6) {
+                Group {
+                    if item.icon == "v2.tiles" {
+                        V2TilesIcon(size: 20)
+                    } else {
+                        Image(systemName: item.icon).font(.system(size: item.iconSize, weight: .medium))
                     }
-                Text(item.title).font(.geist(11, .medium)).foregroundStyle(on ? .white : Theme.muted)
+                }
+                .foregroundStyle(on ? V2.accent : Self.idle)
+                .frame(width: 20, height: 20)
+                .overlay {
+                    SparkBurst(trigger: sparks[key] ?? 0, count: 10, spread: 22)
+                        .frame(width: 70, height: 70)
+                }
+                Text(item.title).font(.inter(11.7)).tracking(-0.23).foregroundStyle(on ? V2.accent : Self.idle)
             }
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
