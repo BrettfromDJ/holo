@@ -78,22 +78,20 @@ struct HomeView: View {
             .replaysAnimations()
             .tabBarClearance()
             .sparkRefresh { await pullToRefresh() }
-            .overlay(alignment: .topTrailing) {
+            // The places menu, full screen (the owner's call): the ✕ sits where the ☰ was.
+            .overlay {
                 if menuOpen {
-                    ZStack(alignment: .topTrailing) {
-                        // Tap anywhere else to close.
-                        Color.black.opacity(0.35).ignoresSafeArea()
-                            .contentShape(Rectangle())
-                            .onTapGesture { setMenu(false) }
-                        PlacesMenu(go: go)
-                            .padding(.trailing, 12)
-                            .padding(.top, 4)
-                            .transition(.scale(scale: 0.92, anchor: .topTrailing).combined(with: .opacity))
-                    }
-                    .transition(.opacity)
+                    PlacesMenu(go: go, close: { setMenu(false) })
+                        .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .topTrailing)))
                 }
             }
             .onDisappear { if menuOpen { setMenu(false, animated: false) } }
+            // Screenshots: -HoloMenu opens the places menu.
+            .task {
+                guard Demo.isOn, ProcessInfo.processInfo.arguments.contains("-HoloMenu") else { return }
+                try? await Task.sleep(for: .seconds(1.5))
+                setMenu(true, animated: false)
+            }
             .overlay(alignment: .top) {
                 if let banner {
                     BannerView(banner: banner)
@@ -274,6 +272,7 @@ struct HomeView: View {
     private func setMenu(_ open: Bool, animated: Bool = true) {
         guard open != menuOpen else { return }
         if open { SheetCover.shared.opened() } else { SheetCover.shared.closed() }
+        Router.shared.tabBarHidden = open
         if animated, !reduceMotion {
             withAnimation(.snappy(duration: 0.22)) { menuOpen = open }
         } else {
@@ -1683,38 +1682,100 @@ private struct ShineUnlessSealed: ViewModifier {
 struct PlacesMenu: View {
     enum Place { case collection, explore, deal, recap, analytics, grading, masterSets, activity, sales, lists, account }
     var go: (Place) -> Void
+    var close: () -> Void = {}
 
-    private static let groups: [[(Place, String, String)]] = [
-        [(.collection, "Portfolio", "square.grid.2x2"), (.explore, "Explore", "safari"), (.deal, "Deal", "arrow.left.arrow.right")],
-        [(.recap, "Your week", "play.fill"), (.analytics, "Analytics", "chart.xyaxis.line"), (.grading, "Grading", "checkmark.seal"), (.masterSets, "Master sets", "square.grid.3x3.fill"),
-         (.activity, "Activity", "list.bullet.rectangle"), (.sales, "Sales & taxes", "doc.text"), (.lists, "Lists", "square.stack")],
-        [(.account, "Account and settings", "gearshape")],
+    /// Where to go (big), your tools (rows with a coloured icon tile, like Account), then Account.
+    private static let main: [(Place, String)] = [(.collection, "Portfolio"), (.explore, "Explore"), (.deal, "Deal")]
+    private static let tools: [(Place, String, String, Color)] = [
+        (.recap, "Your week", "play.fill", Theme.lime),
+        (.analytics, "Analytics", "chart.xyaxis.line", Theme.blue),
+        (.grading, "Grading", "checkmark.seal", Theme.purple),
+        (.masterSets, "Master sets", "square.grid.3x3.fill", Theme.lime),
+        (.activity, "Activity", "list.bullet.rectangle", Theme.blue),
+        (.sales, "Sales & taxes", "doc.text", Theme.purple),
+        (.lists, "Lists", "square.stack", Theme.lime),
     ]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(Self.groups.enumerated()), id: \.offset) { g, items in
-                if g > 0 { Rectangle().fill(Color.white.opacity(0.1)).frame(height: 1).padding(.vertical, 4) }
-                ForEach(items, id: \.1) { item in
-                    let (place, title, icon) = item
-                    Button { go(place) } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: icon).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.lime).frame(width: 22)
-                            Text(title).font(.geist(15, .medium)).foregroundStyle(.white)
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.horizontal, 16)
-                        .frame(height: 42)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(MenuRowStyle())
+            // Lines up with Summary / Cards and the ☰ it replaces.
+            HStack {
+                Text("Menu").font(.display(32)).tracking(32 * -0.03).foregroundStyle(.white)
+                Spacer()
+                Button(action: close) {
+                    Image(systemName: "xmark").font(.system(size: 20, weight: .medium)).foregroundStyle(.white)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close menu")
             }
+            .frame(minHeight: 44)
+            .padding(.top, 4)
+            .padding(.horizontal, 16)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 28) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(Self.main, id: \.1) { item in
+                            Button { go(item.0) } label: {
+                                HStack {
+                                    Text(item.1).font(.display(28)).tracking(28 * -0.03).foregroundStyle(.white)
+                                    Spacer()
+                                    Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.subtle)
+                                }
+                                .frame(height: 52)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    VStack(spacing: 0) {
+                        ForEach(Array(Self.tools.enumerated()), id: \.offset) { i, item in
+                            if i > 0 { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1).padding(.leading, 60) }
+                            row(item.0, item.1, item.2, item.3)
+                        }
+                    }
+                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.05)))
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    VStack(spacing: 0) {
+                        row(.account, "Account and settings", "gearshape", Theme.blue)
+                    }
+                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.05)))
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 20)
+                .padding(.bottom, 40)
+            }
+            .scrollIndicators(.hidden)
         }
-        .padding(.vertical, 6)
-        .frame(width: 260)
-        .liquidGlass(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .shadow(color: .black.opacity(0.35), radius: 18, y: 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background {
+            ZStack(alignment: .top) {
+                Theme.background
+                // The soft blue / purple glow other page tops have.
+                RadialGradient(colors: [Theme.purple.opacity(0.16), .clear], center: .topTrailing, startRadius: 0, endRadius: 360)
+                RadialGradient(colors: [Theme.blue.opacity(0.12), .clear], center: .topLeading, startRadius: 0, endRadius: 320)
+            }
+            .ignoresSafeArea()
+        }
+    }
+
+    private func row(_ place: Place, _ title: String, _ icon: String, _ tint: Color) -> some View {
+        Button { go(place) } label: {
+            HStack(spacing: 14) {
+                Image(systemName: icon).font(.system(size: 14, weight: .semibold)).foregroundStyle(tint)
+                    .frame(width: 30, height: 30)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(tint.opacity(0.16)))
+                Text(title).font(.geist(16, .medium)).foregroundStyle(.white)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.subtle)
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 54)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(MenuRowStyle())
     }
 }
 

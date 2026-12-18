@@ -136,6 +136,7 @@ and say exactly what to run or click.
 - Headings wrap balanced (no lone word on the last line): use `DisplayText` for Anton headings.
 - Sealed products sit in a dark rounded well shaped like their space (card-shaped in the hero
   fan and collection tiles, square on the star card and card page).
+- Summary's ☰ places menu (`PlacesMenu` in `HomeView.swift`) opens full screen (the owner's call): "Menu" big with a ✕ where the ☰ was, Portfolio / Explore / Deal as big display rows, the tools as rows with coloured icon tiles in one faint panel, then Account; the tab bar hides while it's open. Screenshot: `-HoloMenu`.
 - Summary's Most valuable is a plain row of tiles (`ShelfSection` in `HomeView.swift`: 132pt art, name, worth and change under it); the shelf look (ledge, spotlights, price tags) was removed, the owner's call.
 - Graded copies render as a `Slab` (port of the web `Slab` in
   `src/components/product/product-image.tsx`).
