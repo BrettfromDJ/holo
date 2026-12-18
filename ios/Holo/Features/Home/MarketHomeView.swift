@@ -1235,6 +1235,8 @@ struct RankNumeral: View {
             text.foregroundStyle(Theme.background)
         }
         .fixedSize()
+        // Nine copies of a huge numeral flattened into one picture, so scrolling past is cheap.
+        .drawingGroup()
         // The numeral's empty space under its baseline drops below the row, flush with the card.
         .offset(y: 20)
         .frame(height: height, alignment: .bottom)

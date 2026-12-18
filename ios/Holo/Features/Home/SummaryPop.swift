@@ -102,8 +102,8 @@ struct MixCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .liquidGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 1).allowsHitTesting(false))
+        // Painted, not live glass: it scrolls with the page (glass re-blurred every scroll frame).
+        .summaryPanel(tint: Theme.purple)
         .onFirstVisible {
             if reduceMotion { grown = true } else { withAnimation(.spring(response: 0.9, dampingFraction: 0.85).delay(0.15)) { grown = true } }
         }
@@ -122,6 +122,8 @@ struct MovingToday: View {
     var store: CollectionStore
     @Environment(\.openHolding) private var openHolding
     @State private var movers: [Mover] = []
+    /// Today's movers, or the week's when fewer than two moved today (a quiet day or weekend).
+    @State private var week = false
 
     struct Mover: Identifiable, Equatable {
         var holding: HoldingView
@@ -137,12 +139,16 @@ struct MovingToday: View {
     private var key: String { "\(store.holdings.count)-\(store.summary.value)-\(store.summary.dayChange)" }
 
     private func gather() {
-        movers = Array(store.holdings.compactMap { h -> Mover? in
-            guard !h.isManual, let v = h.value, v > 0, let pct = store.move(h, days: 1), abs(pct) >= 0.5, pct > -100 else { return nil }
-            return Mover(holding: h, pct: pct, dollars: v - v / (1 + pct / 100))
+        func list(days: Int, floor: Double) -> [Mover] {
+            Array(store.holdings.compactMap { h -> Mover? in
+                guard !h.isManual, let v = h.value, v > 0, let pct = store.move(h, days: days), abs(pct) >= floor, pct > -100 else { return nil }
+                return Mover(holding: h, pct: pct, dollars: v - v / (1 + pct / 100))
+            }
+            .sorted { abs($0.dollars) > abs($1.dollars) }
+            .prefix(12))
         }
-        .sorted { abs($0.dollars) > abs($1.dollars) }
-        .prefix(12))
+        let today = list(days: 1, floor: 0.5)
+        if today.count >= 2 { movers = today; week = false } else { movers = list(days: 7, floor: 1); week = true }
     }
 
     var body: some View {
@@ -151,7 +157,7 @@ struct MovingToday: View {
                 let up = movers.filter { $0.pct > 0 }.count
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(alignment: .lastTextBaseline) {
-                        PageHeader(title: "Moving today", size: 30)
+                        PageHeader(title: week ? "Moving this week" : "Moving today", size: 30)
                         Spacer()
                         HStack(spacing: 10) {
                             if up > 0 { Label("\(up)", systemImage: "arrow.up").foregroundStyle(Theme.lime) }
@@ -203,7 +209,7 @@ struct MovingToday: View {
             // The glow from a plain shape behind, not from the art itself.
             .background(shape.fill(Color.black).shadow(color: tone.opacity(0.45), radius: 12, y: 2))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(m.holding.product?.name ?? "") \(Format.signedPercent(m.pct / 100)) today")
+            .accessibilityLabel("\(m.holding.product?.name ?? "") \(Format.signedPercent(m.pct / 100)) \(week ? "this week" : "today")")
     }
 }
 

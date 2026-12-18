@@ -712,7 +712,7 @@ private struct PerformanceSection: View {
                 Text(range.phrase).font(.geist(15, .medium)).foregroundStyle(Theme.muted)
             }
             .monospacedDigit()
-            ChipPicker(options: Range.allCases.map { ($0, $0.rawValue) }, selection: $range)
+            ChipPicker(options: Range.allCases.map { ($0, $0.rawValue) }, selection: $range, scrolls: true)
             if days.count > 1 {
                 let domain = ChartTicks.domain([extremes.min, extremes.max])
                 let xDomain = days[0].date...max(days[days.count - 1].date, days[0].date.addingTimeInterval(1))
@@ -729,7 +729,7 @@ private struct PerformanceSection: View {
                         .chartXAxis(.hidden)
                         .chartYAxis(.hidden)
                         .chartYScale(domain: domain)
-                        .chartXScale(domain: xDomain)
+                        .chartXScale(domain: xDomain, range: .plotDimension(endPadding: 10))
                         .chartXSelection(value: $scrubbed)
                     }
                 .frame(height: 230)
@@ -779,7 +779,7 @@ private struct PerformanceSeries: View, Equatable {
         .chartXAxis(.hidden)
         .insideYAxis()
         .chartYScale(domain: domain)
-        .chartXScale(domain: xDomain)
+        .chartXScale(domain: xDomain, range: .plotDimension(endPadding: 10))
     }
 }
 
