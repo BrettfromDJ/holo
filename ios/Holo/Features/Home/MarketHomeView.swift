@@ -155,7 +155,6 @@ struct MarketHomeView: View {
                 account = true
             }
             // From a tapped notification ("sets nearly done"): Master Sets, on Home.
-            .onChange(of: Router.shared.masterSetsRequest) { _, _ in path.append(MorePage.masterSets) }
             .fullScreenCover(isPresented: $recap) { WeeklyRecap(store: store) }
             .navigationDestination(for: ExploreSet.self) { SetView(set: $0) }
             .navigationDestination(for: ExploreRoute.self) { _ in ReleaseCalendarView(sets: index?.sets ?? []) }

@@ -67,6 +67,12 @@ struct HomeView: View {
             .scrollIndicators(store.status == .ready ? .automatic : .hidden)
             // A tap on this tab (from anywhere) closes pushed pages and scrolls back to the top.
             .tabTopReset("collection", path: $path)
+            // A tapped "set nearly done" notification (Home used to open it).
+            .onChange(of: Router.shared.openMasterSets, initial: true) { _, open in
+                guard open else { return }
+                Router.shared.openMasterSets = false
+                path.append(MorePage.masterSets)
+            }
             .background(Theme.background)
             .imageMaxPixel(720)
             .replaysAnimations()

@@ -22,7 +22,7 @@ struct HoloTabBar<Tab: Hashable>: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(Array(items.prefix(2).enumerated()), id: \.offset) { _, item in button(item) }
+            ForEach(Array(items.prefix(items.count - items.count / 2).enumerated()), id: \.offset) { _, item in button(item) }
             // Search, a plain item like the rest (a × while the add menu is open).
             Button(action: onPlus) {
                 VStack(spacing: 4) {
@@ -38,7 +38,7 @@ struct HoloTabBar<Tab: Hashable>: View {
             .buttonStyle(.plain)
             .accessibilityLabel(plusOpen ? "Close" : "Search")
             .accessibilityIdentifier("tab-search")
-            ForEach(Array(items.suffix(2).enumerated()), id: \.offset) { _, item in button(item) }
+            ForEach(Array(items.suffix(items.count / 2).enumerated()), id: \.offset) { _, item in button(item) }
         }
         .padding(.horizontal, 6)
         .frame(height: 64)

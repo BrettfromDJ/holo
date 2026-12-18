@@ -221,7 +221,8 @@ struct MainTabView: View {
         case "collection": return .collection
         case "explore": return .explore
         case "deal": return .deal
-        default: return .home
+        // Home was removed (the owner's call): the app opens on Portfolio.
+        default: return .collection
         }
     }()
     @State private var scanning = false
@@ -244,7 +245,7 @@ struct MainTabView: View {
     @State private var collectionBuilt = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    enum HomeTab { case home, collection, explore, deal }
+    enum HomeTab { case collection, explore, deal }
 
     /// The main scanner: always straight to the camera, adding to your collection (no question
     /// about a deal; the Deal tab has its own scan for coming in and going out).
@@ -257,10 +258,6 @@ struct MainTabView: View {
         TabView(selection: $tab) {
             // The pages take an action, which SwiftUI can't compare, so without `StablePage`
             // every tab switch or tap on the + re-ran all of them.
-            StablePage { MarketHomeView() }
-                .equatable()
-                .tag(HomeTab.home)
-                .toolbar(.hidden, for: .tabBar)
             // Collection itself lives above the tabs (below), kept built once made.
             Color.clear
                 .tag(HomeTab.collection)
@@ -285,8 +282,6 @@ struct MainTabView: View {
         // On iPad (and any wide window): the pages keep a phone-like readable column in the middle.
         .readableWidth()
         .task {
-            // After Home has drawn and settled.
-            try? await Task.sleep(for: .seconds(1.2))
             collectionBuilt = true
         }
         // Every page, and everything pushed on it: a fully clear top bar (no iOS 26 tinted blur).
@@ -310,7 +305,6 @@ struct MainTabView: View {
             if !router.tabBarHidden && !(tab == .deal && router.dealDocked) {
             HoloTabBar(
                 items: [
-                    .init(tab: .home, title: "Home", icon: "house"),
                     .init(tab: .collection, title: "Portfolio", icon: "square.grid.2x2"),
                     .init(tab: .explore, title: "Explore", icon: "safari"),
                     .init(tab: .deal, title: "Deal", icon: "arrow.left.arrow.right", iconSize: 17),
@@ -325,7 +319,6 @@ struct MainTabView: View {
                 },
                 onTap: { t in
                     let name: String = switch t {
-                    case .home: "home"
                     case .collection: "collection"
                     case .explore: "explore"
                     case .deal: "deal"
@@ -358,7 +351,10 @@ struct MainTabView: View {
         }
         .onChange(of: router.tabRequest) { _, request in
             switch request {
-            case "home": tab = .home
+            // "home" (old notifications) now opens Summary.
+            case "home":
+                UserDefaults.standard.set("summary", forKey: CollectionMode.key)
+                tab = .collection
             // "collection" opens the grid (Cards): View sealed, See all, the menu's Collection.
             // "collection-summary" opens Summary (Home's collection strip).
             case "collection":

@@ -75,8 +75,8 @@ struct ExploreView: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                CatalogHero(index: index, next: upcoming.first)
-                if upcoming.count > 1 {
+                // No Next release tile (the owner's call): the next set leads Coming soon.
+                if !upcoming.isEmpty {
                     VStack(alignment: .leading, spacing: 14) {
                         HStack(alignment: .firstTextBaseline) {
                             PageHeader(title: "Coming soon", subtitle: nil, size: 22)
@@ -87,7 +87,7 @@ struct ExploreView: View {
                             }
                         }
                         .padding(.horizontal, 16)
-                        SetCarousel(sets: Array(upcoming.dropFirst().prefix(12)), upcoming: true)
+                        SetCarousel(sets: Array(upcoming.prefix(12)), upcoming: true)
                     }
                     .reveal()
                 }

@@ -8,7 +8,6 @@ final class ScreenshotTests: XCTestCase {
         continueAfterFailure = true
     }
 
-    func testHome() { capture("home", args: [], pages: 11) }
     func testAccount() { capture("account", args: ["-HoloAccount"], pages: 4) }
     /// Heating up opened big (the movers widget), then swiped to its next card.
     func testMoversWidget() { capture("movers", args: ["-HoloMovers"], pages: 2, swipe: .left) }
@@ -19,16 +18,16 @@ final class ScreenshotTests: XCTestCase {
     func testCollectionSingles() { capture("collection-singles", args: ["-HoloTab", "collection", "-HoloCategory", "singles"], pages: 2) }
     func testCardPage() { capture("card-single", args: ["-HoloProduct", "sample:umbreon-vmax-alt"], pages: 4) }
     func testSealedPage() { capture("card-sealed", args: ["-HoloProduct", "sample:es-bb"], pages: 3) }
-    /// Leave Home for another tab and come back: pictures and animations should all be there.
+    /// Leave Portfolio for another tab and come back: pictures and animations should all be there.
     func testReturnToHome() {
         let app = XCUIApplication()
         app.launchArguments = ["-HoloDemo", "-HoloDemoKind", "singles"]
         app.launch()
         sleep(5)
         save(app.screenshot(), "return-home-0-before")
-        app.buttons["Portfolio"].firstMatch.tap()
+        app.buttons["Explore"].firstMatch.tap()
         sleep(2)
-        app.buttons["Overview"].firstMatch.tap()
+        app.buttons["Portfolio"].firstMatch.tap()
         sleep(3)
         save(app.screenshot(), "return-home-1-after")
     }

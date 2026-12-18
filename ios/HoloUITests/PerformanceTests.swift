@@ -85,7 +85,7 @@ final class PerformanceTests: XCTestCase {
         measure(metrics: [XCTCPUMetric(application: app)], options: options(3)) { sleep(3) }
     }
 
-    /// CPU while Home sits still (the card of the day drifts, its rays turn and sparks rise here).
+    /// CPU while the first page (Portfolio, since Home was removed) sits still.
     func testIdleHome() {
         let app = launch([])
         measure(metrics: [XCTCPUMetric(application: app)], options: options(3)) { sleep(3) }

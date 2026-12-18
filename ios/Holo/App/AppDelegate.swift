@@ -33,13 +33,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             if let id = info["productId"] as? String {
                 Router.shared.product = id
             } else if info["recap"] != nil {
-                Router.shared.tabRequest = "home"
+                Router.shared.tabRequest = "collection-summary"
                 Router.shared.recapRequest += 1
             } else if info["masterSet"] != nil {
-                Router.shared.tabRequest = "home"
-                Router.shared.masterSetsRequest += 1
+                Router.shared.tabRequest = "collection-summary"
+                Router.shared.openMasterSets = true
             } else {
-                Router.shared.tabRequest = "home"
+                Router.shared.tabRequest = "collection-summary"
             }
         }
     }
@@ -82,8 +82,8 @@ final class Router {
     var undo: UndoItem?
     /// A tapped notification asking for the weekly recap (Overview opens it).
     var recapRequest = 0
-    /// A tapped notification asking for Master Sets (Overview opens it).
-    var masterSetsRequest = 0
+    /// A tapped notification asking for Master Sets: Summary opens it (and clears this).
+    var openMasterSets = false
 }
 
 /// Something that can be undone: what happened, and how to put it back.
