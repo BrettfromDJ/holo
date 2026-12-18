@@ -229,6 +229,7 @@ struct HomeView: View {
             }
             // Closer to the hero's Add button than the page's usual section gap (44 + the hero's 12).
             PerformanceSection(store: store).padding(.horizontal, 16).padding(.top, -24).reveal()
+            MovingToday(store: store).reveal()
             Spotlight(store: store).padding(.horizontal, 16).reveal()
             ShelfSection(holdings: store.holdings).reveal()
             // (Where your value sits moved out: Analytics' By product type covers it.)
@@ -470,13 +471,10 @@ private struct Hero: View {
             .onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY < 120 } action: { gone in
                 onPinned(gone)
             }
-            // View cards on its own, straight on the page (no glass bar around it).
-            Button { Router.shared.tabRequest = "collection" } label: {
-                Label("View cards", systemImage: "square.grid.2x2").lineLimit(1)
-            }
-            .buttonStyle(Button3D(kind: .dark, height: 48))
-            .padding(.horizontal, 16)
-            .padding(.top, 2)
+            // What you hold, in the category colours; the whole card opens Cards.
+            MixCard(holdings: store.holdings)
+                .padding(.horizontal, 16)
+                .padding(.top, 2)
         }
         // Tucked up close under the search field.
         .padding(.top, -6)
@@ -703,16 +701,17 @@ private struct PerformanceSection: View {
         VStack(alignment: .leading, spacing: 12) {
             // The title and its hint sit together; the figure and range follow.
             VStack(alignment: .leading, spacing: 2) {
-                PageHeader(title: "Performance", size: 30)
+                PageHeader(title: "Performance", size: 26)
                 Text(shown.map { "\($0.date.formatted(date: .abbreviated, time: .omitted)) · \(Format.money($0.value))" } ?? "Drag across the chart to see any day")
                     .font(.geist(15)).foregroundStyle(Theme.muted)
             }
-            HStack(spacing: 6) {
-                Text(Format.signedMoney(change)).foregroundStyle(Theme.tone(change))
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(Format.signedMoney(change)).font(.display(30)).tracking(-1).foregroundStyle(Theme.tone(change))
+                    .lineLimit(1).minimumScaleFactor(0.7)
                 if first > 0 { DeltaPill(ratio: change / first, size: 14) }
-                Text(range.phrase).foregroundStyle(Theme.muted)
+                Text(range.phrase).font(.geist(15, .medium)).foregroundStyle(Theme.muted)
             }
-            .font(.geist(16, .medium)).monospacedDigit()
+            .monospacedDigit()
             ChipPicker(options: Range.allCases.map { ($0, $0.rawValue) }, selection: $range)
             if days.count > 1 {
                 let domain = ChartTicks.domain([extremes.min, extremes.max])
@@ -746,6 +745,8 @@ private struct PerformanceSection: View {
                 }
             }
         }
+        .padding(16)
+        .summaryPanel(tint: Theme.tone(change))
         .task(id: key) { prepare() }
     }
 
@@ -767,6 +768,12 @@ private struct PerformanceSeries: View, Equatable {
                     .foregroundStyle(Theme.lime)
                     .lineStyle(StrokeStyle(lineWidth: 2.5))
                     .interpolationMethod(.monotone)
+            }
+            // Today's value: a lit dot with a soft halo at the end of the line.
+            if let end = days.last {
+                PointMark(x: .value("Day", end.date), y: .value("Value", end.value)).foregroundStyle(Theme.lime.opacity(0.16)).symbolSize(520)
+                PointMark(x: .value("Day", end.date), y: .value("Value", end.value)).foregroundStyle(Theme.lime.opacity(0.35)).symbolSize(150)
+                PointMark(x: .value("Day", end.date), y: .value("Value", end.value)).foregroundStyle(Theme.lime).symbolSize(40)
             }
         }
         .chartXAxis(.hidden)
@@ -889,16 +896,16 @@ private struct Spotlight: View {
         var out: [AnyView] = []
         let rest = holdings.filter { $0.id != except && !$0.isManual && ($0.value ?? 0) > 0 }
         func dollars(_ h: HoldingView, _ pct: Double) -> Double { let v = h.value ?? 0; return v - v / (1 + pct / 100) }
-        let today = rest.compactMap { h in store.move(h, days: 1).map { (h, $0) } }.filter { abs($0.1) >= 0.05 }.max { abs(dollars($0.0, $0.1)) < abs(dollars($1.0, $1.1)) }
+        // (Today's movers have their own row now, Moving today: this card takes the week's.)
         let week = rest.compactMap { h in store.move(h, days: 7).map { (h, $0) } }.filter { abs($0.1) >= 0.05 }.max { abs(dollars($0.0, $0.1)) < abs(dollars($1.0, $1.1)) }
-        if let (h, pct) = today ?? week {
+        if let (h, pct) = week {
             let change = dollars(h, pct)
-            let when = today != nil ? "today" : "this week"
+            let when = "this week"
             out.append(AnyView(MiniTile(holding: h, tag: "Biggest move \(when)", icon: "flame.fill", color: change < 0 ? Theme.planPink : Theme.lime, value: change,
                                         ratio: pct / 100, suffix: when,
                                         series: store.series(h.identity, days: 30))))
         }
-        if let (h, pct) = rest.compactMap({ h in store.move(h, days: 30).map { (h, $0) } }).filter({ $0.1 > 0.5 }).max(by: { $0.1 < $1.1 }), h.id != (today ?? week)?.0.id {
+        if let (h, pct) = rest.compactMap({ h in store.move(h, days: 30).map { (h, $0) } }).filter({ $0.1 > 0.5 }).max(by: { $0.1 < $1.1 }), h.id != week?.0.id {
             let change = dollars(h, pct)
             out.append(AnyView(MiniTile(holding: h, tag: "Most improved this month", icon: "arrow.up.right", color: Theme.lime, value: change,
                                         ratio: pct / 100, suffix: "this month",
@@ -1091,14 +1098,14 @@ private struct ShelfSection: View {
     static let artHeight: CGFloat = 184
 
     private var items: [HoldingView] {
-        Array(holdings.filter { $0.value != nil }.sorted { ($0.value ?? 0) > ($1.value ?? 0) }.prefix(14))
+        Array(holdings.filter { $0.value != nil }.sorted { ($0.value ?? 0) > ($1.value ?? 0) }.prefix(10))
     }
 
     var body: some View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .lastTextBaseline) {
-                    PageHeader(title: "Most valuable", size: 30)
+                    PageHeader(title: "Your top 10", size: 30)
                     Spacer()
                     Button {
                         Router.shared.tabRequest = "collection"
@@ -1110,8 +1117,15 @@ private struct ShelfSection: View {
                 }
                 .padding(.horizontal, 16)
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: 12) {
-                        ForEach(items) { h in ShelfItem(holding: h) }
+                    // Like a streaming app's Top 10: each piece in front of its rank in a huge
+                    // outlined numeral (the owner's "add some pop").
+                    LazyHStack(alignment: .top, spacing: 14) {
+                        ForEach(Array(items.enumerated()), id: \.element.id) { i, h in
+                            HStack(alignment: .top, spacing: i + 1 >= 10 ? -34 : -26) {
+                                RankNumeral(rank: i + 1, height: Self.artHeight)
+                                ShelfItem(holding: h)
+                            }
+                        }
                     }
                     .padding(.horizontal, 16)
                 }
@@ -1130,6 +1144,8 @@ private struct ShelfItem: View {
             VStack(alignment: .leading, spacing: 8) {
                 HoldingArt(product: holding.product, identity: holding.identity, cornerRadius: 6, caption: false)
                     .frame(width: ShelfSection.itemWidth, height: ShelfSection.artHeight)
+                    // The shadow from a plain shape behind, falling toward the numeral.
+                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(.black).shadow(color: .black.opacity(0.6), radius: 10, x: -4, y: 4))
                     .overlay(alignment: .topTrailing) {
                         if holding.quantity > 1 {
                             Text("×\(Int(holding.quantity))").font(.geist(11, .semibold)).monospacedDigit()
@@ -1392,7 +1408,13 @@ private struct RecentSection: View {
                                     .frame(width: 48, height: 64)
                                     .padding(.top, 10)
                                 VStack(alignment: .leading, spacing: 3) {
-                                    MonoLabel(text: Format.isoDay.date(from: item.entry.date)?.formatted(.dateTime.month(.abbreviated).day().year()) ?? item.entry.date)
+                                    HStack(spacing: 8) {
+                                        MonoLabel(text: Format.isoDay.date(from: item.entry.date)?.formatted(.dateTime.month(.abbreviated).day().year()) ?? item.entry.date)
+                                        // Added in the last week: the purple New tag.
+                                        if let d = Format.isoDay.date(from: item.entry.date), d > Date().addingTimeInterval(-7 * 86_400) {
+                                            SkewTag(text: "New", color: Theme.purple, textColor: .white)
+                                        }
+                                    }
                                     Text(item.product?.name ?? "").font(.geist(16, .medium)).lineLimit(1).foregroundStyle(.white)
                                     Text("\(Int(item.entry.quantity)) × \(Format.money(item.entry.unitPrice)) paid").font(.geist(13)).foregroundStyle(Theme.muted)
                                 }
@@ -1413,6 +1435,9 @@ private struct RecentSection: View {
                     .buttonStyle(.plain)
                 }
             }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 4)
+            .summaryPanel(tint: Theme.purple)
             .onFirstVisible { shown = true }
             .onReplay {
                 guard shown, !reduceMotion else { return }

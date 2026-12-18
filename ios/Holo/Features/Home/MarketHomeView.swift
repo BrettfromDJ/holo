@@ -1221,8 +1221,9 @@ private struct TopTenRow: View {
 
 /// A rank in huge numerals: dark inside, a thin light outline (a few offset copies make the
 /// outline; drawn once, nothing animates).
-private struct RankNumeral: View {
+struct RankNumeral: View {
     var rank: Int
+    var height: CGFloat = Poster.height
 
     var body: some View {
         let text = Text("\(rank)").font(.display(180)).tracking(-12)
@@ -1236,7 +1237,7 @@ private struct RankNumeral: View {
         .fixedSize()
         // The numeral's empty space under its baseline drops below the row, flush with the card.
         .offset(y: 20)
-        .frame(height: Poster.height, alignment: .bottom)
+        .frame(height: height, alignment: .bottom)
         .clipped()
         .accessibilityLabel("Number \(rank)")
     }
