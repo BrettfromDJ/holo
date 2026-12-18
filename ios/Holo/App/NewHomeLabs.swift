@@ -34,29 +34,47 @@ struct CollectionTabRoot: View {
     }
 }
 
-/// Summary and Cards as two big titles at the top of the page, like Home's title (the one
-/// you're on white, the other faded; tap to switch), with the page's own buttons on the right.
+/// Summary and Cards as tabs centred at the top of the page (the owner's call; were two big
+/// titles): one glass capsule, the one you're on filled white with dark text, like our chips.
+/// The page's own buttons sit on the right.
 struct CollectionTitles<Trailing: View>: View {
     @AppStorage(CollectionMode.key) private var mode = "summary"
+    @Namespace private var pill
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var trailing: Trailing
 
     init(@ViewBuilder trailing: () -> Trailing) { self.trailing = trailing() }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 18) {
-            ForEach([("summary", "Summary"), ("cards", "Cards")], id: \.0) { value, title in
-                let on = mode == value
-                Button { if !on { mode = value } } label: {
-                    Text(title).font(.display(32)).tracking(32 * -0.03)
-                        .foregroundStyle(on ? Color.white : Theme.subtle)
-                        .displayTrim(32)
-                        .contentShape(Rectangle())
+        ZStack {
+            HStack(spacing: 0) {
+                ForEach([("summary", "Summary"), ("cards", "Cards")], id: \.0) { value, title in
+                    let on = mode == value
+                    Button {
+                        guard !on else { return }
+                        withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { mode = value }
+                    } label: {
+                        Text(title).font(.geist(15, .semibold))
+                            .foregroundStyle(on ? Theme.background : Color.white.opacity(0.75))
+                            .frame(width: 92, height: 34)
+                            .background {
+                                if on {
+                                    Capsule().fill(Color.white).matchedGeometryEffect(id: "pill", in: pill)
+                                }
+                            }
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
             }
-            Spacer(minLength: 8)
-            trailing
+            .padding(3)
+            .liquidGlass(in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.1), lineWidth: 1).allowsHitTesting(false))
+            HStack {
+                Spacer(minLength: 0)
+                trailing
+            }
         }
         .frame(minHeight: 44)
         .padding(.top, 4)
