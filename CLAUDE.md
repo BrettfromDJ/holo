@@ -60,7 +60,7 @@ and say exactly what to run or click.
   for its actions). Use `CardLink(productId:identity:)` in the app; it opens on the tapped copy's printing. Gains lives inside
   Analytics; Analytics, Grading, Master sets and Activity open from the top-right menu of
   Collection's Summary (what Overview was; the shortcut tiles were removed).
-- **Tabs:** Portfolio · Explore · Search · Deal. The Home tab was removed (the owner's call, Dec 2026): the app opens on Portfolio, "home" tab requests open Summary, and `MarketHomeView` and its pieces stay in the code, unused (the notes on Home below describe it). Was: Home (`MarketHomeView`: the hobby, not your collection: card of the day, hot and cold,
+- **Tabs:** Portfolio · Explore · Search · Deal. The Home tab was removed (the owner's call, Dec 2026): the app opens on Portfolio, always on Summary (`CollectionMode.applyLaunchArguments`; Cards holds only until the app is closed), "home" tab requests open Summary, and `MarketHomeView` and its pieces stay in the code, unused (the notes on Home below describe it). Was: Home (`MarketHomeView`: the hobby, not your collection: card of the day, hot and cold,
   top 10, newest set showcase, hot sealed, sets), Collection (Summary and Cards as two big titles in
   the page, like Home's title, no bar (`CollectionTitles`; the one you're on white, the other faded;
   Summary's places menu on the right): Summary is `HomeView`, Cards is `CollectionView`; `CollectionMode`), Search, Explore, Deal.

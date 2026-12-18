@@ -10,9 +10,14 @@ enum CollectionMode {
     /// carries into the next (the simulator keeps settings between launches):
     /// `-HoloCollectionMode summary|cards` if given; Summary for `-HoloPage` (its pages open from
     /// Summary's menu); Cards for `-HoloTab collection` (the grid); else Summary.
+    /// Outside those runs the app always opens on Summary (the owner's call: Portfolio opens on
+    /// Summary at launch; switching to Cards holds only until the app is closed).
     static func applyLaunchArguments() {
         let args = ProcessInfo.processInfo.arguments
-        guard args.contains("-HoloDemo") else { return }
+        guard args.contains("-HoloDemo") else {
+            UserDefaults.standard.set("summary", forKey: key)
+            return
+        }
         let mode = Demo.value("-HoloCollectionMode")
             ?? (Demo.value("-HoloPage") != nil ? "summary" : Demo.value("-HoloTab") == "collection" ? "cards" : "summary")
         UserDefaults.standard.set(mode, forKey: key)
