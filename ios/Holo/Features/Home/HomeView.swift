@@ -46,8 +46,8 @@ struct HomeView: View {
                     .accessibilityLabel(menuOpen ? "Close menu" : "Menu")
                 }
                 .padding(.horizontal, 16)
-                // Close to the search box below (the scroll view adds its own small gap).
-                .padding(.bottom, -8)
+                // A little room above the search box (the owner's call; was -8).
+                .padding(.bottom, 4)
                 switch store.status {
                 case .idle, .loading:
                     // First launch only (later launches open on the saved collection): dim, still shapes.
