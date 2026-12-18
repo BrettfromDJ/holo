@@ -1127,11 +1127,15 @@ struct StatTile: View {
 /// The lit grid and soft glows behind the top of each Explore page.
 private struct ExploreBackdrop: View {
     var body: some View {
+        // Aurora (the owner's pick, option 2): one soft blue-to-purple ribbon running down across
+        // the top, a hint of lime on the right; no grid. Still, no motion.
         ZStack {
-            GridPattern(step: 36, opacity: 0.05)
-            RadialGradient(colors: [Theme.lime.opacity(0.22), .clear], center: UnitPoint(x: 0.2, y: 0.3), startRadius: 0, endRadius: 260)
-            RadialGradient(colors: [Theme.planBlue.opacity(0.22), .clear], center: UnitPoint(x: 0.9, y: 0.55), startRadius: 0, endRadius: 240)
-            RadialGradient(colors: [Theme.purple.opacity(0.16), .clear], center: UnitPoint(x: 0.6, y: 0.05), startRadius: 0, endRadius: 200)
+            LinearGradient(stops: [.init(color: .clear, location: 0.18),
+                                   .init(color: Theme.blue.opacity(0.35), location: 0.38),
+                                   .init(color: Theme.purple.opacity(0.32), location: 0.55),
+                                   .init(color: .clear, location: 0.75)],
+                           startPoint: UnitPoint(x: 0.33, y: 0), endPoint: UnitPoint(x: 0.67, y: 1))
+            RadialGradient(colors: [Theme.lime.opacity(0.12), .clear], center: UnitPoint(x: 0.75, y: 0.3), startRadius: 0, endRadius: 200)
         }
         .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.7), .init(color: .clear, location: 1)],
                              startPoint: .top, endPoint: .bottom))
