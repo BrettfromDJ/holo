@@ -61,7 +61,7 @@ and say exactly what to run or click.
   Analytics; Analytics, Grading, Master sets and Activity open from the top-right menu of
   Collection's Summary (what Overview was; the shortcut tiles were removed).
 - **Tabs:** Portfolio · Explore · Search · Deal. The Home tab was removed (the owner's call, Dec 2026): the app opens on Portfolio, always on Summary (`CollectionMode.applyLaunchArguments`; Cards holds only until the app is closed), "home" tab requests open Summary, and `MarketHomeView` and its pieces stay in the code, unused (the notes on Home below describe it). Was: Home (`MarketHomeView`: the hobby, not your collection: card of the day, hot and cold,
-  top 10, newest set showcase, hot sealed, sets), Collection (Summary and Cards as tabs centred at the top of the page, no bar (`CollectionTitles`: one glass capsule, the one you're on filled white with dark text, the owner's call; were two big titles;
+  top 10, newest set showcase, hot sealed, sets), Collection (Summary and Cards as tabs centred at the top of the page, no bar (`CollectionTitles`: one glass capsule, the one you're on filled lime with dark text, the owner's pick (option D); were two big titles;
   Summary's places menu on the right): Summary is `HomeView`, Cards is `CollectionView`; `CollectionMode`), Search, Explore, Deal.
   `Router.tabRequest` "collection" opens Cards, "collection-summary" opens Summary.
   Cards gets to the cards fast: nothing above the search (only the portfolio's name when not

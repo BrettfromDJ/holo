@@ -35,7 +35,7 @@ struct CollectionTabRoot: View {
 }
 
 /// Summary and Cards as tabs centred at the top of the page (the owner's call; were two big
-/// titles): one glass capsule, the one you're on filled white with dark text, like our chips.
+/// titles): one glass capsule, the one you're on filled lime with dark text (the owner's pick, option D).
 /// The page's own buttons sit on the right.
 struct CollectionTitles<Trailing: View>: View {
     @AppStorage(CollectionMode.key) private var mode = "summary"
@@ -55,11 +55,11 @@ struct CollectionTitles<Trailing: View>: View {
                         withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { mode = value }
                     } label: {
                         Text(title).font(.geist(15, .semibold))
-                            .foregroundStyle(on ? Theme.background : Color.white.opacity(0.75))
+                            .foregroundStyle(on ? Theme.background : Theme.muted)
                             .frame(width: 92, height: 34)
                             .background {
                                 if on {
-                                    Capsule().fill(Color.white).matchedGeometryEffect(id: "pill", in: pill)
+                                    Capsule().fill(Theme.lime).matchedGeometryEffect(id: "pill", in: pill)
                                 }
                             }
                             .contentShape(Capsule())
@@ -70,7 +70,7 @@ struct CollectionTitles<Trailing: View>: View {
             }
             .padding(3)
             .liquidGlass(in: Capsule())
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.1), lineWidth: 1).allowsHitTesting(false))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.08), lineWidth: 1).allowsHitTesting(false))
             HStack {
                 Spacer(minLength: 0)
                 trailing
