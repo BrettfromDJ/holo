@@ -573,7 +573,7 @@ struct ProductDetailView: View {
                     Text("\(source) · \(kind)").inter(3.4, track: -0.02).foregroundStyle(Color(hex: 0xC1C1CB)).lineLimit(1)
                     Group {
                         if let market = headline {
-                            V2Counter(value: market, delay: 0.1) { CardStudio.price($0) }
+                            V2Counter(value: market, delay: 0.1) { CardStudio.price($0, centsFont: .inter(7 * u, .bold)) }
                         } else {
                             Text("No price")
                         }

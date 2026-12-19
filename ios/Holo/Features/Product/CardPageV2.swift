@@ -191,14 +191,16 @@ enum CardStudio {
     static let muted = Color(hex: 0xA6A6B0)
     static let line = Color.white.opacity(0x18 / 255.0)
     static let field = Color(hex: 0x222227)
-    /// Pale periwinkle cents.
-    static let cents = Color(hex: 0xBEC9FF)
+    /// The cents: white, faded.
+    static let cents = Color.white.opacity(0.5)
 
-    /// "$1,000" white with ".69" periwinkle.
-    static func price(_ value: Double) -> Text {
+    /// "$1,000" white with ".69" smaller and faded (`centsFont`, when given, sets their size).
+    static func price(_ value: Double, centsFont: Font? = nil) -> Text {
         let s = Format.money(value)
         guard let dot = s.lastIndex(of: ".") else { return Text(s) }
-        return Text(String(s[..<dot])) + Text(String(s[dot...])).foregroundColor(cents)
+        var tail = Text(String(s[dot...])).foregroundColor(cents)
+        if let centsFont { tail = tail.font(centsFont) }
+        return Text(String(s[..<dot])) + tail
     }
 
     /// The sign as text as well as colour: "↗ 8.8%", "↘ 5.7%", "0.0%".
@@ -489,7 +491,7 @@ struct CardPosition: View {
             }
             .padding(.bottom, -4 * u)
             // The total, counting up, with periwinkle cents.
-            V2Counter(value: value, delay: 0.1) { CardStudio.price($0) }
+            V2Counter(value: value, delay: 0.1) { CardStudio.price($0, centsFont: .inter(5.4 * u, .bold)) }
                 .inter(9, .bold, track: -0.08)
                 .monospacedDigit()
                 .foregroundStyle(.white)

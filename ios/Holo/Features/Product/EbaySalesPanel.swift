@@ -382,6 +382,7 @@ extension EbaySalesPanel {
                             .accessibilityHidden(true)
                         gradeMenu(e, rows: rows)
                             .frame(width: g.size.width)
+                            .fixedSize(horizontal: false, vertical: true)
                             .offset(y: g.size.height * 1.1)
                             .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
                     }
@@ -493,7 +494,9 @@ extension EbaySalesPanel {
             .scrollBounceBehavior(.basedOnSize)
             .onAppear { reader.scrollTo(tab, anchor: .center) }
         }
-        .frame(maxHeight: 80 * u)
+        // A set height: inside the grade box's overlay it was squeezed to the box's own height
+        // and showed only one row.
+        .frame(height: min(80 * u, CGFloat(rows.count) * max(10.8 * u, 44) + 4 * u))
         .background(RoundedRectangle(cornerRadius: 4 * u, style: .continuous).fill(CardStudio.field))
         .overlay(RoundedRectangle(cornerRadius: 4 * u, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
         .background(RoundedRectangle(cornerRadius: 4 * u, style: .continuous).fill(Color.black.opacity(0.67)).blur(radius: 5 * u).offset(y: 2 * u))
