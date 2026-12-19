@@ -19,6 +19,8 @@ struct HoloTabBar<Tab: Hashable>: View {
     var onTap: (Tab) -> Void = { _ in }
     /// Taps on the tab already showing (back to the top), each one a little lime spark.
     @State private var sparks: [Int: Int] = [:]
+    /// Taps that switch to a tab: its icon gives a little bounce.
+    @State private var bumps: [Int: Int] = [:]
 
     var body: some View {
         HStack(spacing: 0) {
@@ -75,8 +77,8 @@ struct HoloTabBar<Tab: Hashable>: View {
         let on = selection == item.tab
         let key = item.tab.hashValue
         return Button {
-            if on { sparks[key, default: 0] += 1 }
-            selection = item.tab
+            if on { sparks[key, default: 0] += 1 } else { bumps[key, default: 0] += 1 }
+            withAnimation(.easeOut(duration: 0.2)) { selection = item.tab }
             onTap(item.tab)
         } label: {
             VStack(spacing: 6) {
@@ -89,6 +91,13 @@ struct HoloTabBar<Tab: Hashable>: View {
                 }
                 .foregroundStyle(on ? V2.accent : Self.idle)
                 .frame(width: 20, height: 20)
+                .keyframeAnimator(initialValue: CGFloat(1), trigger: bumps[key] ?? 0) { icon, scale in
+                    icon.scaleEffect(scale)
+                } keyframes: { _ in
+                    SpringKeyframe(1.28, duration: 0.14, spring: .snappy)
+                    SpringKeyframe(0.94, duration: 0.14)
+                    SpringKeyframe(1, duration: 0.3, spring: .bouncy)
+                }
                 .overlay {
                     SparkBurst(trigger: sparks[key] ?? 0, count: 10, spread: 22)
                         .frame(width: 70, height: 70)

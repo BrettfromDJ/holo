@@ -304,10 +304,6 @@ struct V2Hero: View {
 
     var body: some View {
         let s = store.summary
-        let money = Format.money(s.value)
-        let dot = money.lastIndex(of: ".")
-        let whole = dot.map { String(money[..<$0]) } ?? money
-        let cents = dot.map { String(money[$0...]) } ?? ""
         VStack(alignment: .leading, spacing: 0) {
             // The portfolio (opens the switcher) and the three round buttons.
             HStack(spacing: 0) {
@@ -315,15 +311,22 @@ struct V2Hero: View {
                 Spacer(minLength: 8)
                 HStack(spacing: 2 * u) {
                     round(V2LensIcon(size: 5 * u).foregroundStyle(.white), "Search", onSearch)
+                        .v2Arrive(delay: 0.05, dy: 0, scale: 0.6)
                     round(V2CameraIcon(size: 5 * u), "Scan", onScan)
+                        .v2Arrive(delay: 0.11, dy: 0, scale: 0.6)
                     round(V2MenuIcon(size: 5 * u), "Menu", onMenu)
+                        .v2Arrive(delay: 0.17, dy: 0, scale: 0.6)
                 }
             }
             .frame(height: 10 * u)
-            // The worth, the cents a little paler.
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
-                Text(whole)
-                Text(cents).foregroundStyle(Color(hex: 0xE2E9FF))
+            // The worth, counting up as the page opens; the cents a little paler.
+            V2Counter(value: s.value, delay: 0.1, duration: 1.4) { v in
+                let money = Format.money(v)
+                let dot = money.lastIndex(of: ".")
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    Text(dot.map { String(money[..<$0]) } ?? money)
+                    Text(dot.map { String(money[$0...]) } ?? "").foregroundStyle(Color(hex: 0xE2E9FF))
+                }
             }
             .inter(14, .bold, track: -0.082)
             .monospacedDigit()
@@ -347,29 +350,50 @@ struct V2Hero: View {
                         .padding(.horizontal, 1.8 * u)
                         .padding(.vertical, 0.7 * u)
                         .background(Capsule().fill(down ? V2.down : V2.up))
-                    Text(Format.signedMoney(s.dayChange)).inter(3.6, .bold).foregroundStyle(down ? V2.down : V2.up)
+                        .v2Arrive(delay: 0.55, dy: 0, scale: 0.4, anchor: .leading, response: 0.5)
+                    V2Counter(value: s.dayChange, delay: 0.5) { Text(Format.signedMoney($0)) }
+                        .inter(3.6, .bold).foregroundStyle(down ? V2.down : V2.up)
                     Text("today").inter(3.6).foregroundStyle(.white)
                 }
+                .v2Arrive(delay: 0.45, dy: 10)
                 .monospacedDigit()
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             // Invested | All-time return.
             HStack(alignment: .top, spacing: 0) {
-                stat("Invested", Format.money(s.totalCost))
+                stat("Invested", s.totalCost, Format.money)
                     .padding(.trailing, 10 * u)
-                stat("All-time return", Format.signedMoney(s.gain))
+                stat("All-time return", s.gain, Format.signedMoney)
                     .padding(.leading, 8 * u)
                     .overlay(alignment: .leading) { Rectangle().fill(Color.white.opacity(48 / 255)).frame(width: 1) }
                 Spacer(minLength: 0)
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 7 * u)
+            .v2Arrive(delay: 0.6, dy: 14)
         }
         .padding(.horizontal, 5.5 * u)
         .padding(.top, topInset)
         .padding(.bottom, 8 * u)
-        .background(V2HeroBackground())
+        // Scrolling up, the figures drift up a little slower and fade.
+        .visualEffect { content, proxy in
+            let y = min(proxy.frame(in: .scrollView).minY, 0)
+            return content
+                .offset(y: -y * 0.25)
+                .opacity(1 + Double(y / max(proxy.size.height * 0.75, 1)))
+        }
+        .background {
+            // The light lags behind the page (parallax) and stretches to fill a pull-down.
+            V2HeroBackground()
+                .visualEffect { content, proxy in
+                    let y = proxy.frame(in: .scrollView).minY
+                    let h = max(proxy.size.height, 1)
+                    return content
+                        .scaleEffect(y > 0 ? 1 + y / h : 1, anchor: .top)
+                        .offset(y: y > 0 ? -y : -y * 0.4)
+                }
+        }
     }
 
     private func round(_ icon: some View, _ label: String, _ action: @escaping () -> Void) -> some View {
@@ -384,16 +408,17 @@ struct V2Hero: View {
         .accessibilityLabel(label)
     }
 
-    private func stat(_ label: String, _ value: String) -> some View {
+    private func stat(_ label: String, _ value: Double, _ format: @escaping (Double) -> String) -> some View {
         VStack(alignment: .leading, spacing: 1.2 * u) {
             Text(label).inter(3.25, track: -0.012).foregroundStyle(Color(hex: 0xC7C9E6))
-            Text(value).inter(4.6, .bold, track: -0.05).monospacedDigit().foregroundStyle(.white)
+            V2Counter(value: value, delay: 0.6) { Text(format($0)) }
+                .inter(4.6, .bold, track: -0.05).monospacedDigit().foregroundStyle(.white)
         }
     }
 }
 
 /// The hero's light: a deep blue wash, a bright blue glow on the right, a fan of thin card
-/// outlines, and a fade into the page at the bottom. Drawn once (nothing moves).
+/// outlines, and a fade into the page at the bottom. Only the fan moves, once, as it opens.
 private struct V2HeroBackground: View {
     @Environment(\.v2u) private var u
 
@@ -410,28 +435,43 @@ private struct V2HeroBackground: View {
     }
 
     /// 23 rounded outlines fanned down to the left from the top right, fading in from the left.
+    /// They open like a hand of cards as the page arrives.
     private var outlines: some View {
-        GeometryReader { g in
-            let w = g.size.width, h = g.size.height
-            Canvas { ctx, _ in
-                let size = CGSize(width: 46 * u, height: 64 * u)
-                for n in 0..<23 {
-                    let k = CGFloat(n)
-                    let c = CGPoint(x: (102 - 1.4 * k) * u, y: (53 + 1.45 * k) * u)
-                    let angle: CGFloat = (34 - 2.7 * k) * CGFloat.pi / 180
-                    let rect = CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height)
-                        .insetBy(dx: 0.15 * u, dy: 0.15 * u)
-                    let path = Path(roundedRect: rect, cornerRadius: 5 * u, style: .continuous)
-                        .applying(CGAffineTransform(rotationAngle: angle))
-                        .applying(CGAffineTransform(translationX: c.x, y: c.y))
-                    ctx.stroke(path, with: .color(Color(hex: 0xABF8FF).opacity(0x73 / 255.0)), lineWidth: 0.3 * u)
-                }
+        V2Progress(animation: .spring(response: 1.6, dampingFraction: 0.82)) { p in
+            V2Outlines(spread: p, u: u)
+        }
+        .mask(
+            CSSLinear(angle: 100, stops: [.init(color: .clear, location: 0.51), .init(color: .black, location: 0.98)])
+                .padding(.top, 5 * u)
+        )
+    }
+}
+
+/// The fan of card outlines; `spread` 0 is one stacked outline, 1 the full fan.
+private struct V2Outlines: View, Animatable {
+    var spread: Double
+    var u: CGFloat
+
+    var animatableData: Double {
+        get { spread }
+        set { spread = newValue }
+    }
+
+    var body: some View {
+        Canvas { ctx, _ in
+            let size = CGSize(width: 46 * u, height: 64 * u)
+            let f = CGFloat(spread)
+            for n in 0..<23 {
+                let k = CGFloat(n) * f
+                let c = CGPoint(x: (102 - 1.4 * k) * u, y: (53 + 1.45 * k) * u)
+                let angle: CGFloat = (34 - 2.7 * k) * CGFloat.pi / 180
+                let rect = CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height)
+                    .insetBy(dx: 0.15 * u, dy: 0.15 * u)
+                let path = Path(roundedRect: rect, cornerRadius: 5 * u, style: .continuous)
+                    .applying(CGAffineTransform(rotationAngle: angle))
+                    .applying(CGAffineTransform(translationX: c.x, y: c.y))
+                ctx.stroke(path, with: .color(Color(hex: 0xABF8FF).opacity(0x73 / 255.0)), lineWidth: 0.3 * u)
             }
-            .frame(width: w, height: h)
-            .mask(
-                CSSLinear(angle: 100, stops: [.init(color: .clear, location: 0.51), .init(color: .black, location: 0.98)])
-                    .padding(.top, 5 * u)
-            )
         }
     }
 }
@@ -457,7 +497,9 @@ struct V2TopTen: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: 3 * u) {
                         ForEach(Array(items.enumerated()), id: \.element.id) { i, h in
+                            // They slide in from the right one after another.
                             V2RankTile(holding: h, rank: i + 1)
+                                .v2Arrive(delay: 0.08 * Double(min(i, 4)), dx: 60, dy: 0, response: 0.75)
                         }
                     }
                     .padding(.horizontal, 5.5 * u)
@@ -495,7 +537,7 @@ private struct V2RankTile: View {
             .frame(width: 40 * u)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(V2Press())
     }
 }
 
@@ -533,13 +575,23 @@ private struct V2RankCard: View, Equatable {
         // (Arial's descent is 0.212 of its size).
         .overlay(alignment: .bottomLeading) {
             V2Numeral(rank: rank).offset(x: -3 * u, y: (0.212 * 48 - 4) * u)
+                // The rank drifts against the swipe, so it reads as further back.
+                .scrollTransition(.interactive, axis: .horizontal) { c, phase in
+                    c.offset(x: phase.value * -8 * u)
+                }
         }
         .overlay {
             art(size)
                 .frame(width: size.width, height: size.height)
+                // Swiping the row turns each piece a little more as it comes and goes.
+                .scrollTransition(.interactive, axis: .horizontal) { c, phase in
+                    c.rotation3DEffect(.degrees(phase.value * -16), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
+                }
                 .rotation3DEffect(.degrees(-24), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
                 .rotationEffect(.degrees(9))
                 .offset(x: 2.5 * u)
+                // It lands on the card with a little turn.
+                .v2Arrive(delay: 0.15 + 0.08 * Double(min(rank - 1, 4)), dy: 6 * u, scale: 0.8, rotate: -14, response: 0.8)
         }
         .clipShape(shape)
         .overlay(shape.strokeBorder(Color.white.opacity(37 / 255), lineWidth: 1))
@@ -638,7 +690,7 @@ struct V2Mix: View {
                         Text("View cards\u{00A0} →").inter(3.5, track: -0.025).foregroundStyle(V2.accent)
                     }
                     HStack(spacing: 7 * u) {
-                        V2Dial(slices: slices, total: total, count: count).equatable()
+                        V2Dial(slices: slices, total: total, count: count)
                         VStack(alignment: .leading, spacing: 0) {
                             ForEach(Array(slices.enumerated()), id: \.element.id) { i, s in
                                 VStack(alignment: .leading, spacing: u) {
@@ -649,9 +701,11 @@ struct V2Mix: View {
                                         Spacer(minLength: 4)
                                         Text("\(Int((s.value / total * 100).rounded()))%").inter(3.25, track: -0.012).foregroundStyle(V2.muted)
                                     }
-                                    Text(Format.money(s.value)).inter(5.2, .bold, track: -0.05).monospacedDigit().foregroundStyle(.white)
+                                    V2Counter(value: s.value, delay: 0.2 + 0.12 * Double(i)) { Text(Format.money($0)) }
+                                        .inter(5.2, .bold, track: -0.05).monospacedDigit().foregroundStyle(.white)
                                         .lineLimit(1).minimumScaleFactor(0.7)
                                 }
+                                .v2Arrive(delay: 0.15 + 0.12 * Double(i), dx: 24, dy: 0)
                                 .padding(.top, i == 0 ? 0 : 3.5 * u)
                                 .overlay(alignment: .top) { if i > 0 { Rectangle().fill(V2.line).frame(height: 1) } }
                                 .padding(.top, i == 0 ? 0 : 3.5 * u)
@@ -663,62 +717,85 @@ struct V2Mix: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(V2Press())
             .accessibilityHint("Opens your cards")
         }
     }
 }
 
-/// The ring of 50 short segments, coloured by kind, with the piece count in the middle.
-private struct V2Dial: View, Equatable {
+/// The ring of 50 short segments, coloured by kind, with the piece count in the middle. The
+/// segments light up one after another around the ring as it arrives, the count rolling up.
+private struct V2Dial: View {
     var slices: [V2Mix.Slice]
     var total: Double
     var count: Int
     @Environment(\.v2u) private var u
-
-    static func == (a: Self, b: Self) -> Bool { a.slices == b.slices && a.count == b.count }
 
     var body: some View {
         let d = 36 * u
         ZStack {
             // A soft dark blue disc behind the middle.
             RadialGradient(stops: [stop(0x131839, 0), stop(0x131839, 0.68, 0)], center: .center, startRadius: 0, endRadius: d / 2 * 1.4142)
-            Canvas { ctx, size in
-                let c = CGPoint(x: size.width / 2, y: size.height / 2)
-                let outer = size.width / 2, inner = outer * 0.755
-                // Where each slice starts and ends, as fractions of the ring.
-                var bounds: [(V2Mix.Slice, Double, Double)] = []
-                var at = 0.0
-                for s in slices {
-                    let share = s.value / total
-                    bounds.append((s, at, at + share))
-                    at += share
-                }
-                func color(_ f: Double) -> Color {
-                    guard let b = bounds.first(where: { f < $0.2 }) ?? bounds.last else { return .white }
-                    let t = (f - b.1) / max(b.2 - b.1, 0.0001)
-                    return mix(b.0.ring.0, b.0.ring.1, t)
-                }
-                for k in 0..<50 {
-                    let deg: Double = 1 + Double(k) * 7.2
-                    let start: Double = deg * Double.pi / 180
-                    let end: Double = start + 5.8 * Double.pi / 180
-                    var p = Path()
-                    p.addArc(center: c, radius: outer, startAngle: .radians(start - .pi / 2), endAngle: .radians(end - .pi / 2), clockwise: false)
-                    p.addArc(center: c, radius: inner, startAngle: .radians(end - .pi / 2), endAngle: .radians(start - .pi / 2), clockwise: true)
-                    p.closeSubpath()
-                    let mid: Double = (deg + 2.9) / 360
-                    ctx.fill(p, with: .color(color(mid)))
-                }
+            V2Progress(replay: slices.map(\.id).joined(), delay: 0.1, animation: .timingCurve(0.25, 0.1, 0.25, 1, duration: 1.3)) { p in
+                V2Ring(slices: slices, total: total, progress: p)
             }
             VStack(spacing: 0.5 * u) {
-                Text("\(count)").inter(8, .bold, track: -0.07).monospacedDigit().foregroundStyle(.white)
+                V2Counter(value: Double(count), delay: 0.1, duration: 1.3) { Text("\(Int($0.rounded()))") }
+                    .inter(8, .bold, track: -0.07).monospacedDigit().foregroundStyle(.white)
                     .padding(.vertical, -0.44 * u)
                 Text(count == 1 ? "piece" : "pieces").inter(3.25, track: -0.012).foregroundStyle(V2.muted)
             }
         }
         .frame(width: d, height: d)
-        .drawingGroup()
+    }
+}
+
+/// The segments themselves; `progress` 0→1 lights them clockwise from the top.
+private struct V2Ring: View, Animatable {
+    var slices: [V2Mix.Slice]
+    var total: Double
+    var progress: Double
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    var body: some View {
+        Canvas { ctx, size in
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            let outer = size.width / 2, inner = outer * 0.755
+            // Where each slice starts and ends, as fractions of the ring.
+            var bounds: [(V2Mix.Slice, Double, Double)] = []
+            var at = 0.0
+            for s in slices {
+                let share = s.value / total
+                bounds.append((s, at, at + share))
+                at += share
+            }
+            func color(_ f: Double) -> Color {
+                guard let b = bounds.first(where: { f < $0.2 }) ?? bounds.last else { return .white }
+                let t = (f - b.1) / max(b.2 - b.1, 0.0001)
+                return mix(b.0.ring.0, b.0.ring.1, t)
+            }
+            // Six segments fade in at a time as the light runs round.
+            let lit: Double = progress * 56
+            for k in 0..<50 {
+                let deg: Double = 1 + Double(k) * 7.2
+                let start: Double = deg * Double.pi / 180
+                let end: Double = start + 5.8 * Double.pi / 180
+                var p = Path()
+                p.addArc(center: c, radius: outer, startAngle: .radians(start - .pi / 2), endAngle: .radians(end - .pi / 2), clockwise: false)
+                p.addArc(center: c, radius: inner, startAngle: .radians(end - .pi / 2), endAngle: .radians(start - .pi / 2), clockwise: true)
+                p.closeSubpath()
+                let a: Double = min(max((lit - Double(k)) / 6, 0), 1)
+                if a < 1 { ctx.fill(p, with: .color(.white.opacity(0.06))) }
+                if a > 0 {
+                    let mid: Double = (deg + 2.9) / 360
+                    ctx.fill(p, with: .color(color(mid).opacity(a)))
+                }
+            }
+        }
     }
 
     private func mix(_ a: UInt32, _ b: UInt32, _ t: Double) -> Color {
@@ -739,6 +816,7 @@ struct V2Performance: View {
     @State private var days: [Day] = []
     @State private var highId: Int?
     @State private var lowId: Int?
+    @Namespace private var chipSpace
 
     enum Range: String, CaseIterable {
         case day = "1D", week = "1W", month = "1M", quarter = "3M", year = "1Y", all = "ALL"
@@ -829,12 +907,17 @@ struct V2Performance: View {
                     Text(range.phrase).inter(3.25, track: -0.012).foregroundStyle(V2.muted)
                 }
                 HStack(spacing: 1.8 * u) {
-                    Text(Format.signedMoney(change)).inter(6.6, .bold, track: -0.055).monospacedDigit()
+                    // Counts up on arrival and glides to each range's figure.
+                    V2Counter(value: change, delay: 0.2) { Text(Format.signedMoney($0)) }
+                        .inter(6.6, .bold, track: -0.055).monospacedDigit()
                         .foregroundStyle(down ? V2.down : V2.up)
                         .lineLimit(1).minimumScaleFactor(0.7)
                     if let ratio {
                         V2Pill(text: "\(down ? "↘" : "↗") \(Format.signedPercent(ratio).dropFirst())", tone: down ? .down : .up,
                                size: 3.5, padH: 2, padV: 1, radius: nil)
+                            .contentTransition(.numericText(value: ratio))
+                            .animation(.snappy, value: ratio)
+                            .v2Arrive(delay: 0.5, dy: 0, scale: 0.5, anchor: .leading, response: 0.5)
                     }
                 }
                 .padding(.top, 2.5 * u)
@@ -863,7 +946,6 @@ struct V2Performance: View {
     private var plot: some View {
         let scale = V2PlotScale(values: days.map(\.value))
         let x0 = days[0].date, x1 = max(days[days.count - 1].date, x0.addingTimeInterval(1))
-        let shown = self.shown ?? days.last
         return ZStack(alignment: .topLeading) {
             // Three dashed lines with their values on the right.
             GeometryReader { g in
@@ -878,17 +960,14 @@ struct V2Performance: View {
                         .position(x: (g.size.width - u) / 2, y: y + 1.5 * u + 1.7 * u)
                 }
             }
-            V2Line(days: days, scale: scale, x0: x0, x1: x1).equatable()
-            // The dot where the line ends (or where your finger is), with its value above.
-            if let shown {
-                GeometryReader { g in
-                    let fx = CGFloat(shown.date.timeIntervalSince(x0) / x1.timeIntervalSince(x0))
-                    let x: CGFloat = g.size.width * fx
-                    let y: CGFloat = g.size.height * scale.y(shown.value)
-                    V2Dot(value: shown.value)
-                        .position(x: min(max(x, 0), g.size.width), y: y)
+            // The line draws in from the left (again on each new range), the lit dot riding its
+            // tip with the value counting in its bubble; then the dot follows your finger.
+            V2Progress(replay: range, delay: 0.15) { p in
+                ZStack {
+                    V2Line(days: days, scale: scale, x0: x0, x1: x1, progress: p).equatable()
+                    V2Tip(days: days, scale: scale, x0: x0, x1: x1, progress: p, shown: self.shown)
+                        .allowsHitTesting(false)
                 }
-                .allowsHitTesting(false)
             }
             // The finger's position comes from a Chart with nothing drawn (it scrolls well with the page).
             Chart { RuleMark(x: .value("Day", x0)).foregroundStyle(.clear) }
@@ -912,14 +991,19 @@ struct V2Performance: View {
             ForEach(Array(Range.allCases.enumerated()), id: \.element) { i, r in
                 if i > 0 { Spacer(minLength: 0) }
                 let on = r == range
-                Button { range = r; scrubbed = nil } label: {
+                Button {
+                    scrubbed = nil
+                    withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) { range = r }
+                } label: {
                     Text(r.rawValue).inter(3.3, .bold)
                         .foregroundStyle(on ? .white : Color(hex: 0xB7B2C3))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 2.2 * u)
                         .background {
+                            // The lit pill slides to the picked range.
                             if on {
                                 CSSLinear(angle: 150, stops: [stop(0x687AFF, 0), stop(0x2538FF, 1)]).clipShape(Capsule())
+                                    .matchedGeometryEffect(id: "pill", in: chipSpace)
                             }
                         }
                         .contentShape(Capsule())
@@ -977,21 +1061,45 @@ struct V2PlotScale: Equatable {
     }
 }
 
-/// The value line and the faint fill under it: straight segments, drawn once per range.
-private struct V2Line: View, Equatable {
+/// The value line and the faint fill under it: straight segments, drawn up to `progress`
+/// (0→1 across the width) as it arrives, then left alone while you scrub.
+private struct V2Line: View, Equatable, Animatable {
     var days: [V2Performance.Day]
     var scale: V2PlotScale
     var x0: Date
     var x1: Date
+    var progress: Double
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    /// The points (as fractions of the plot) up to `progress`, the last one cut between two days.
+    static func points(_ days: [V2Performance.Day], _ scale: V2PlotScale, _ x0: Date, _ x1: Date, _ progress: Double) -> [(CGPoint, Double)] {
+        let span: Double = max(x1.timeIntervalSince(x0), 1)
+        let all: [(CGPoint, Double)] = days.map { d -> (CGPoint, Double) in
+            let fx = CGFloat(d.date.timeIntervalSince(x0) / span)
+            return (CGPoint(x: fx, y: scale.y(d.value)), d.value)
+        }
+        let cut = CGFloat(min(max(progress, 0), 1))
+        var out: [(CGPoint, Double)] = []
+        for (i, p) in all.enumerated() {
+            if p.0.x <= cut { out.append(p); continue }
+            if i > 0 {
+                let a = all[i - 1]
+                let t = (cut - a.0.x) / max(p.0.x - a.0.x, 0.0001)
+                out.append((CGPoint(x: cut, y: a.0.y + (p.0.y - a.0.y) * t), a.1 + (p.1 - a.1) * Double(t)))
+            }
+            break
+        }
+        return out
+    }
 
     var body: some View {
         Canvas { ctx, size in
-            let span: Double = x1.timeIntervalSince(x0)
-            let pts: [CGPoint] = days.map { d -> CGPoint in
-                let fx = CGFloat(d.date.timeIntervalSince(x0) / span)
-                return CGPoint(x: size.width * fx, y: size.height * scale.y(d.value))
-            }
-            guard let first = pts.first, let last = pts.last else { return }
+            let pts: [CGPoint] = Self.points(days, scale, x0, x1, progress).map { CGPoint(x: $0.0.x * size.width, y: $0.0.y * size.height) }
+            guard pts.count > 1, let first = pts.first, let last = pts.last else { return }
             var line = Path()
             line.addLines(pts)
             var area = line
@@ -1003,6 +1111,40 @@ private struct V2Line: View, Equatable {
                                                  startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
             ctx.stroke(line, with: .color(Color(hex: 0x526FFF)), style: StrokeStyle(lineWidth: 3.4, lineCap: .round, lineJoin: .round))
             ctx.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
+        }
+    }
+}
+
+/// The dot at the line's tip while it draws (its bubble counting the value), then at the end
+/// or under your finger.
+private struct V2Tip: View, Animatable {
+    var days: [V2Performance.Day]
+    var scale: V2PlotScale
+    var x0: Date
+    var x1: Date
+    var progress: Double
+    var shown: V2Performance.Day?
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    var body: some View {
+        GeometryReader { g in
+            let point: (CGPoint, Double)? = {
+                if progress >= 1, let shown {
+                    let span: Double = max(x1.timeIntervalSince(x0), 1)
+                    let fx = CGFloat(shown.date.timeIntervalSince(x0) / span)
+                    return (CGPoint(x: min(max(fx, 0), 1), y: scale.y(shown.value)), shown.value)
+                }
+                return V2Line.points(days, scale, x0, x1, progress).last
+            }()
+            if let point, progress > 0.01 {
+                V2Dot(value: point.1)
+                    .position(x: point.0.x * g.size.width, y: point.0.y * g.size.height)
+                    .opacity(min(progress * 8, 1))
+            }
         }
     }
 }
@@ -1052,10 +1194,12 @@ struct V2Highlights: View {
                     Text("Highlights").inter(6, .bold, track: -0.055).foregroundStyle(.white)
                     if let star {
                         V2StarCard(holding: star, series: store.series(star.identity))
+                            .v2Arrive(delay: 0.05, dy: 34, scale: 0.96, response: 0.8)
                             .padding(.top, 4.5 * u)
                     }
                     if let m = mover {
                         V2MoveCard(holding: m.0, ratio: m.1, dollars: m.2, series: store.series(m.0.identity, days: 30))
+                            .v2Arrive(delay: 0.18, dy: 34, scale: 0.96, response: 0.8)
                             .padding(.top, (star == nil ? 4.5 : 3) * u)
                     }
                 }
@@ -1116,7 +1260,7 @@ private struct V2StarCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 3 * u)
                 HStack(spacing: 2 * u) {
-                    Text(Format.signedMoney(holding.gain)).inter(6.5, .bold, track: -0.06).monospacedDigit().foregroundStyle(V2.up)
+                    V2Counter(value: holding.gain ?? 0, delay: 0.3) { Text(Format.signedMoney($0)) }.inter(6.5, .bold, track: -0.06).monospacedDigit().foregroundStyle(V2.up)
                     V2Pill(text: pct(holding.gainRatio), tone: V2Pill.tone(holding.gainRatio))
                 }
                 // Paid · Worth · the last 90 days, on a dark strip across the foot.
@@ -1128,6 +1272,7 @@ private struct V2StarCard: View {
                     VStack(alignment: .leading, spacing: u) {
                         Text("Last 90 days").inter(3.25, track: -0.012).foregroundStyle(Color(hex: 0xD3C8CF))
                         V2Spark(values: series.map(\.value), color: V2.up).frame(width: 28 * u, height: 7 * u)
+                            .drawIn(duration: 1.1, delay: 0.5)
                     }
                 }
                 .padding(.horizontal, 5 * u)
@@ -1147,7 +1292,9 @@ private struct V2StarCard: View {
                     CSSRadial(rx: 0.56, ry: 0.95, at: UnitPoint(x: 0.95, y: 0.33),
                               stops: [stop(0xFFAD15, 0), stop(0xFF4200, 0.46), stop(0xFF4200, 0.99, 0)])
                     GeometryReader { g in
+                        // The rings ripple out from the glow.
                         V2Orbit().frame(width: g.size.width, height: g.size.height * 0.75)
+                            .v2Arrive(delay: 0.15, dy: 0, scale: 0.6, anchor: UnitPoint(x: 0.82, y: 0.42), response: 1.3)
                     }
                 }
                 .drawingGroup()
@@ -1155,6 +1302,8 @@ private struct V2StarCard: View {
             .overlay(alignment: .topTrailing) {
                 V2SpotArt(holding: holding, width: 24 * u)
                     .rotationEffect(.degrees(10))
+                    // The piece tumbles in from the right and settles at its angle.
+                    .v2Arrive(delay: 0.25, dx: 12 * u, dy: -4 * u, scale: 0.7, rotate: 28, response: 0.85)
                     .shadow(color: Color(hex: 0x1E060C).opacity(0x90 / 255.0), radius: 2 * u, x: u, y: 3 * u)
                     .padding(.trailing, 5.5 * u)
                     .padding(.top, 5 * u)
@@ -1164,7 +1313,7 @@ private struct V2StarCard: View {
             .overlay(shape.strokeBorder(Color.white.opacity(0x20 / 255.0), lineWidth: 1))
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(V2Press())
     }
 
     private func column(_ label: String, _ value: String) -> some View {
@@ -1198,11 +1347,12 @@ private struct V2MoveCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 3 * u)
                 HStack(spacing: 2 * u) {
-                    Text(Format.signedMoney(dollars)).inter(6.5, .bold, track: -0.06).monospacedDigit().foregroundStyle(down ? V2.down : V2.up)
+                    V2Counter(value: dollars, delay: 0.4) { Text(Format.signedMoney($0)) }.inter(6.5, .bold, track: -0.06).monospacedDigit().foregroundStyle(down ? V2.down : V2.up)
                     V2Pill(text: pct(ratio), tone: down ? .down : .up, downText: 0xFF92B8)
                 }
                 if series.count > 1 {
                     V2Spark(values: series.map(\.value), color: down ? Color(hex: 0xFF92BE) : V2.up)
+                        .drawIn(duration: 1.1, delay: 0.6)
                         .frame(width: 30 * u, height: 7 * u)
                         .padding(.leading, u)
                 }
@@ -1214,13 +1364,16 @@ private struct V2MoveCard: View {
                     CSSLinear(angle: 130, stops: [stop(0x2F1464, 0), stop(0x180D29, 1)])
                     CSSRadial(rx: 0.52, ry: 1.1, at: UnitPoint(x: 0.93, y: 0.54),
                               stops: [stop(0xFF51BE, 0), stop(0xAC00FF, 0.44), stop(0xAC00FF, 0.97, 0)])
+                    // The stripes sweep in from the left.
                     V2Stripes()
+                        .v2Arrive(delay: 0.25, dx: -50, dy: 0, response: 1.2)
                 }
                 .drawingGroup()
             }
             .overlay(alignment: .topTrailing) {
                 V2SpotArt(holding: holding, width: 26 * u)
                     .rotationEffect(.degrees(8))
+                    .v2Arrive(delay: 0.35, dx: 12 * u, dy: -4 * u, scale: 0.7, rotate: 28, response: 0.85)
                     .shadow(color: Color(hex: 0x1E060C).opacity(0x90 / 255.0), radius: 2 * u, x: u, y: 3 * u)
                     .padding(.trailing, 4.5 * u)
                     .padding(.top, 10 * u)
@@ -1230,7 +1383,7 @@ private struct V2MoveCard: View {
             .overlay(shape.strokeBorder(Color.white.opacity(0x20 / 255.0), lineWidth: 1))
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(V2Press())
     }
 }
 
@@ -1349,7 +1502,8 @@ struct V2Recent: View {
                             .padding(.bottom, 1.6 * u)
                             ForEach(entries) { item in
                                 let index = latest.firstIndex { $0.id == item.id } ?? 0
-                                row(item, glow: Self.glows[index % Self.glows.count])
+                                row(item, glow: Self.glows[index % Self.glows.count], index: index)
+                                    .v2Arrive(delay: 0.07 * Double(index), dx: 28, dy: 0)
                             }
                         }
                     }
@@ -1359,10 +1513,10 @@ struct V2Recent: View {
         }
     }
 
-    private func row(_ item: CollectionStore.RecentPurchase, glow: UInt32) -> some View {
+    private func row(_ item: CollectionStore.RecentPurchase, glow: UInt32, index: Int) -> some View {
         Button { openHolding(item.entry.identity) } label: {
             HStack(spacing: 3.6 * u) {
-                thumb(item, glow: glow)
+                thumb(item, glow: glow, index: index)
                 VStack(alignment: .leading, spacing: u) {
                     Text(item.product.map(ActionsSheet.shortName) ?? "").inter(4.25, .bold).foregroundStyle(.white).lineLimit(1)
                     Text("\(Int(item.entry.quantity)) × \(Format.money(item.entry.unitPrice)) paid").inter(3.35, track: -0.012)
@@ -1377,10 +1531,10 @@ struct V2Recent: View {
             .padding(.vertical, 2.2 * u)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(V2Press())
     }
 
-    private func thumb(_ item: CollectionStore.RecentPurchase, glow: UInt32) -> some View {
+    private func thumb(_ item: CollectionStore.RecentPurchase, glow: UInt32, index: Int) -> some View {
         let shape = RoundedRectangle(cornerRadius: 3 * u, style: .continuous)
         let w = 16 * u, h = 17.5 * u
         let sealed = item.product?.isSealed == true && !item.entry.identity.isGraded
@@ -1400,6 +1554,8 @@ struct V2Recent: View {
             }
             .rotationEffect(.degrees(-8))
             .shadow(color: .black.opacity(0.6), radius: 0.7 * u, y: u)
+            // The piece flips into its tilt a beat after the row arrives.
+            .v2Arrive(delay: 0.12 + 0.07 * Double(index), dy: 0, scale: 0.7, rotate: 22, response: 0.6)
         }
         .frame(width: w, height: h)
         .clipShape(shape)
