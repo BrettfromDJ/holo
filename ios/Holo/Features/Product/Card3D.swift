@@ -409,18 +409,18 @@ struct Card3DView: UIViewRepresentable {
 
         private static func emberSystem(_ color: UIColor) -> SCNParticleSystem {
             let s = SCNParticleSystem()
-            s.birthRate = 14
+            s.birthRate = 4
             s.loops = true
             s.particleLifeSpan = 6
             s.particleLifeSpanVariation = 2
-            s.particleVelocity = 0.45
-            s.particleVelocityVariation = 0.25
+            s.particleVelocity = 0.25
+            s.particleVelocityVariation = 0.1
             s.emittingDirection = SCNVector3(0, 1, 0)
             s.spreadingAngle = 12
-            s.particleSize = 0.035
-            s.particleSizeVariation = 0.02
+            s.particleSize = 0.025
+            s.particleSizeVariation = 0.01
             s.particleImage = sparkImage
-            s.particleColor = color
+            s.particleColor = color.withAlphaComponent(0.45)
             s.blendMode = .additive
             s.isLightingEnabled = false
             s.warmupDuration = 6
