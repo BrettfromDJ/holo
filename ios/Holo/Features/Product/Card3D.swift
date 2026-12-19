@@ -129,7 +129,7 @@ struct Card3DView: UIViewRepresentable {
             scene.rootNode.addChildNode(key)
             standLight.light = SCNLight()
             standLight.light?.type = .omni
-            standLight.light?.intensity = 1600
+            standLight.light?.intensity = 900
             standLight.light?.attenuationEndDistance = 12
             standLight.position = SCNVector3(0, Float(-h / 2 - 0.4), 1.2)
             scene.rootNode.addChildNode(standLight)
@@ -175,7 +175,7 @@ struct Card3DView: UIViewRepresentable {
             ring.geometry = SCNTorus(ringRadius: 1.6, pipeRadius: 0.025)
             ring.position = SCNVector3(0, 0.085, 0)
             stand.addChildNode(ring)
-            pool.geometry = SCNPlane(width: 5, height: 5)
+            pool.geometry = SCNPlane(width: 4.2, height: 4.2)
             pool.eulerAngles.x = -.pi / 2
             pool.position = SCNVector3(0, 0.09, 0)
             stand.addChildNode(pool)

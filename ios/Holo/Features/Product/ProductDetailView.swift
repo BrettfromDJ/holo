@@ -413,6 +413,12 @@ struct ProductDetailView: View {
                 // The card in real 3D on its glowing stand: drag to spin, tap to flip.
                 Card3DView(product: artProduct, glow: heroGlow, isCard: true, foil: product?.isFoil == true || (product?.rarity ?? "").localizedCaseInsensitiveContains("holo"))
                     .frame(height: 118 * u)
+                    // The stand's glow and the embers fade out at the top and bottom (never a hard edge).
+                    .mask {
+                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.07),
+                                               .init(color: .black, location: 0.84), .init(color: .clear, location: 1)],
+                                       startPoint: .top, endPoint: .bottom)
+                    }
                     .padding(.horizontal, -5.5 * u)
             } else {
                 ProductImage(product: artProduct, cornerRadius: 2 * u, large: true)
