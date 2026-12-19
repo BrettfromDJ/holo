@@ -5,8 +5,8 @@ import UIKit
 /// The card page's hero card in real 3D (the owner's "feel like a video game", Dec 2026): the card
 /// with a little thickness, its picture on the front with a holo foil that moves as it turns, the
 /// real card back, floating in the hero's light with a few faint embers drifting up. Drag sideways to spin it
-/// (it coasts and settles face up or face down), tap to flip it (a burst of sparks). It spins in
-/// when the page opens. Drawn by SceneKit, which stops while a sheet covers the page, when the
+/// (it coasts and settles face up or face down), tap to flip it (a burst of sparks). The page shows
+/// the flat picture until the 3D card is ready, then swaps it in place (no lag opening the page). Drawn by SceneKit, which stops while a sheet covers the page, when the
 /// page is gone, and moves nothing with Reduce Motion.
 struct Card3DView: UIViewRepresentable {
     var product: Product?
@@ -15,6 +15,8 @@ struct Card3DView: UIViewRepresentable {
     /// Sealed products and slabs stand flat, as pictured (no card back, no foil).
     var isCard: Bool
     var foil: Bool
+    /// Called once the card is drawn and ready (the page shows a flat picture until then).
+    var onReady: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -27,6 +29,7 @@ struct Card3DView: UIViewRepresentable {
     func updateUIView(_ view: SCNView, context: Context) {
         let c = context.coordinator
         c.setGlow(UIColor(glow))
+        c.onReady = onReady
         c.setProduct(product, isCard: isCard, foil: foil)
     }
 
@@ -58,6 +61,7 @@ struct Card3DView: UIViewRepresentable {
         private var loadTask: Task<Void, Never>?
         private var glowColor: UIColor = .orange
         private var introDone = false
+        var onReady: () -> Void = {}
         /// The card's turn, in radians (multiples of π rest face up or down).
         private var turn: Float = 0
         private var tilt: Float = 0
@@ -74,10 +78,12 @@ struct Card3DView: UIViewRepresentable {
             v.scene = scene
             v.backgroundColor = .clear
             v.isOpaque = false
-            v.antialiasingMode = .multisampling4X
+            v.antialiasingMode = .multisampling2X
             v.preferredFramesPerSecond = 60
             v.rendersContinuously = false
             v.isPlaying = false
+            // Hidden until the card's pictures and shaders are ready, so opening the page never waits on it.
+            v.alpha = 0
             v.isAccessibilityElement = true
             v.accessibilityLabel = "The card in 3D. Swipe sideways to spin it, tap to flip it."
             v.accessibilityTraits = .button
@@ -155,7 +161,7 @@ struct Card3DView: UIViewRepresentable {
             spin.addChildNode(front)
 
             let backPlane = SCNPlane(width: w, height: h)
-            backPlane.materials = [Self.faceMaterial(UIImage(named: "CardBack").map(Self.rounded) ?? Self.backImage(), foil: false)]
+            backPlane.materials = [Self.faceMaterial(nil, foil: false)]
             back.geometry = backPlane
             back.eulerAngles.y = .pi
             back.position = SCNVector3(0, 0, Float(-depth / 2 - 0.002))
@@ -192,8 +198,6 @@ struct Card3DView: UIViewRepresentable {
                 let sway = SCNAction.rotateBy(x: 0, y: 0.06, z: 0, duration: 3.9)
                 sway.timingMode = .easeInEaseOut
                 floatNode.runAction(.repeatForever(.sequence([sway, sway.reversed()])))
-                // The card spins in.
-                spin.eulerAngles.y = -2 * .pi
                 // The ring breathes.
                 let dim = SCNAction.fadeOpacity(to: 0.6, duration: 1.3)
                 dim.timingMode = .easeInEaseOut
@@ -207,13 +211,6 @@ struct Card3DView: UIViewRepresentable {
         func setGlow(_ color: UIColor, force: Bool = false) {
             guard force || color != glowColor else { return }
             glowColor = color
-            let ringMat = SCNMaterial()
-            ringMat.lightingModel = .constant
-            ringMat.diffuse.contents = color
-            ring.geometry?.materials = [ringMat]
-            pool.geometry?.materials = [Self.glowMaterial(color, alpha: 0.8)]
-            beam.geometry?.materials = [Self.glowMaterial(color.withAlphaComponent(1), alpha: 0.3, light: true)]
-            standLight.light?.color = color
             if !still {
                 embers.map { scene.removeParticleSystem($0) }
                 let e = Self.emberSystem(color)
@@ -238,9 +235,14 @@ struct Card3DView: UIViewRepresentable {
                 var image: UIImage?
                 if let large { image = await ImageCache.shared.load(large, maxPixel: 1100) }
                 if image == nil { image = await ImageCache.shared.load(url, maxPixel: 1100) }
-                guard let self, !Task.isCancelled, let image else { return }
-                let face = isCard ? Self.rounded(image) : image
-                self.front.geometry?.materials = [Self.faceMaterial(face, foil: foil && isCard)]
+                guard let image, !Task.isCancelled else { return }
+                // The rounded pictures are drawn off the main thread.
+                let faces: (UIImage, UIImage?) = await Task.detached(priority: .userInitiated) {
+                    (isCard ? Self.rounded(image) : image, isCard ? Self.cardBack : nil)
+                }.value
+                guard let self, !Task.isCancelled else { return }
+                self.front.geometry?.materials = [Self.faceMaterial(faces.0, foil: foil && isCard)]
+                if let backFace = faces.1 { self.back.geometry?.materials = [Self.faceMaterial(backFace, foil: false)] }
                 if !isCard {
                     // A sealed product stands at its own shape.
                     let aspect = image.size.width / max(image.size.height, 1)
@@ -248,23 +250,23 @@ struct Card3DView: UIViewRepresentable {
                     (self.front.geometry as? SCNPlane)?.width = min(height * aspect, self.w * 1.35)
                     (self.front.geometry as? SCNPlane)?.height = min(height, self.w * 1.35 / max(aspect, 0.01))
                 }
-                self.view?.isPlaying = true
-                self.refresh()
-                self.intro()
+                self.reveal()
             }
         }
 
-        /// The spin-in once the picture is on (no sparks on load: the owner's call).
-        private func intro() {
-            guard !introDone else { return }
-            introDone = true
-            guard !still else { spin.eulerAngles.y = 0; return }
-            SCNTransaction.begin()
-            SCNTransaction.animationDuration = 1.4
-            SCNTransaction.animationTimingFunction = CAMediaTimingFunction(controlPoints: 0.16, 1, 0.3, 1)
-            spin.eulerAngles.y = 0
-            SCNTransaction.commit()
-            turn = 0
+        /// Compiles the card's shaders and uploads its pictures in the background, then shows it
+        /// in one step (the flat picture under it goes at the same moment, so nothing jumps).
+        private func reveal() {
+            guard let view else { return }
+            view.prepare([spin]) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self, let view = self.view else { return }
+                    view.alpha = 1
+                    self.introDone = true
+                    self.refresh()
+                    self.onReady()
+                }
+            }
         }
 
         // MARK: Touch
@@ -417,13 +419,12 @@ struct Card3DView: UIViewRepresentable {
             s.particleColor = color.withAlphaComponent(0.45)
             s.blendMode = .additive
             s.isLightingEnabled = false
-            s.warmupDuration = 6
             s.propertyControllers = [.opacity: fadeInOut]
             return s
         }
 
         /// The picture with a real card's rounded corners (so the scan's square corners don't show).
-        private static func rounded(_ image: UIImage) -> UIImage {
+        nonisolated static func rounded(_ image: UIImage) -> UIImage {
             let size = CGSize(width: 650, height: 900)
             let format = UIGraphicsImageRendererFormat()
             format.scale = min(2, max(1, image.size.width * image.scale / 650))
@@ -434,7 +435,10 @@ struct Card3DView: UIViewRepresentable {
             }
         }
 
-        /// Corodex's own card back: a gold border, deep blue rings and the name in a dark oval.
+        /// The real card back (the asset the pull reveal uses), rounded once per launch.
+        nonisolated static let cardBack: UIImage? = UIImage(named: "CardBack").map(rounded)
+
+        /// Corodex's own card back (unused: the real back is used now): a gold border, deep blue rings and the name in a dark oval.
         private static func backImage() -> UIImage {
             let size = CGSize(width: 650, height: 900)
             let format = UIGraphicsImageRendererFormat()

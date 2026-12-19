@@ -60,6 +60,9 @@ struct ProductDetailView: View {
     /// The hero's light, from the card's own colours (shown once worked out).
     @State private var hue: Double?
     @State private var hueKnown = false
+    /// The 3D card is set up once the page has slid in, and replaces the flat picture when drawn.
+    @State private var mount3D = false
+    @State private var card3DReady = false
 
     private var product: Product? { store.products[productId] }
     private var owned: [HoldingView] { store.holdings(for: productId) }
@@ -224,6 +227,13 @@ struct ProductDetailView: View {
             guard !Task.isCancelled else { return }
             hue = found
             withAnimation(.easeOut(duration: 0.45)) { hueKnown = true }
+        }
+        .task(id: productId) {
+            mount3D = false
+            card3DReady = false
+            try? await Task.sleep(nanoseconds: 380_000_000)
+            guard !Task.isCancelled else { return }
+            mount3D = true
         }
         .task(id: productId) {
             if chosenPrinting == nil { chosenPrinting = store.takeOpenPrinting(productId) }
@@ -410,9 +420,24 @@ struct ProductDetailView: View {
                     .shadow(color: shadow, radius: 1.5 * u, y: 3 * u)
                     .onTapGesture { viewingArt = true }
             } else if product?.isSealed == false, product?.imageURL != nil {
-                // The card in real 3D: drag to spin, tap to flip.
-                Card3DView(product: artProduct, glow: heroGlow, isCard: true, foil: product?.isFoil == true || (product?.rarity ?? "").localizedCaseInsensitiveContains("holo"))
-                    .frame(height: 106 * u)
+                // The card in real 3D: drag to spin, tap to flip. The flat picture shows at once, in
+                // the same place and size; the 3D card is set up after the page has slid in and
+                // takes over only once it's drawn, so opening the page never waits on it.
+                ZStack {
+                    if !card3DReady {
+                        ProductImage(product: artProduct, cornerRadius: 3.3 * u, large: true)
+                            .frame(width: 68.6 * u, height: 95 * u)
+                            .clipShape(RoundedRectangle(cornerRadius: 3.3 * u, style: .continuous))
+                            .onTapGesture { viewingArt = true }
+                    }
+                    if mount3D {
+                        Card3DView(product: artProduct, glow: heroGlow, isCard: true,
+                                   foil: product?.isFoil == true || (product?.rarity ?? "").localizedCaseInsensitiveContains("holo"),
+                                   onReady: { card3DReady = true })
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 106 * u)
                     // The embers fade out at the top and bottom (never a hard edge).
                     .mask {
                         LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.04),
