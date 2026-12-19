@@ -150,7 +150,7 @@ struct CardHeroBackground: View {
 /// A section on the page: its own soft panel (a faint fill and a hairline edge), so each part of
 /// the page reads apart from the next (the owner's "more distinct sections"; were thin rules).
 struct CardBlock<Content: View>: View {
-    var top: CGFloat = 4
+    var top: CGFloat = 5
     /// A soft blue light inside the panel (the price chart's).
     var glow = false
     @ViewBuilder var content: () -> Content
@@ -164,7 +164,8 @@ struct CardBlock<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 ZStack {
-                    shape.fill(Color(hex: 0x12141C))
+                    // Lighter than the page and lit from the top, so each section stands apart.
+                    shape.fill(LinearGradient(colors: [Color(hex: 0x1A1D29), Color(hex: 0x12141C)], startPoint: .top, endPoint: .bottom))
                     if glow {
                         CSSRadial(rx: 0.7, ry: 0.48, at: UnitPoint(x: 0.79, y: 0.52), stops: [hex(0x293EFF, 0, 0x2B / 255.0), hex(0x293EFF, 1, 0)])
                             .clipShape(shape)
@@ -172,7 +173,7 @@ struct CardBlock<Content: View>: View {
                 }
                 .allowsHitTesting(false)
             }
-            .overlay(shape.strokeBorder(Color.white.opacity(0.07), lineWidth: 1).allowsHitTesting(false))
+            .overlay(shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.14), Color.white.opacity(0.05)], startPoint: .top, endPoint: .bottom), lineWidth: 1).allowsHitTesting(false))
             .padding(.top, top * u)
     }
 }
