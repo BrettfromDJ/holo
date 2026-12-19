@@ -511,7 +511,9 @@ private struct V2SaleRow: View {
     var body: some View {
         Link(destination: URL(string: sale.url) ?? URL(string: "https://www.ebay.com")!) {
             HStack(spacing: 2.3 * u) {
-                Text(dateLabel).inter(3.1, track: -0.01).foregroundStyle(CardStudio.muted).lineLimit(1).fixedSize()
+                // Fixed columns, so every title starts and ends in the same place.
+                Text(dateLabel).inter(3.1, track: -0.01).foregroundStyle(CardStudio.muted).lineLimit(1).minimumScaleFactor(0.8)
+                    .frame(width: 12 * u, alignment: .leading)
                 VStack(alignment: .leading, spacing: 0.9 * u) {
                     Text(sale.title).inter(3.55, track: -0.02).foregroundStyle(.white).lineLimit(1)
                     let note = [sale.condition, sale.bestOffer ? (["Best offer", sale.listPrice.map { "listed \(Format.money($0))" }].compactMap { $0 }.joined(separator: " · ")) : nil].compactMap { $0 }
@@ -521,6 +523,8 @@ private struct V2SaleRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Text(Format.money(sale.price)).inter(3.55, .bold).monospacedDigit().foregroundStyle(.white)
+                    .lineLimit(1).fixedSize()
+                    .frame(minWidth: 20 * u, alignment: .trailing)
                 Text("↗").inter(3.55).foregroundStyle(Color(hex: 0xAAAAAA))
             }
             .padding(.vertical, 3.6 * u)
