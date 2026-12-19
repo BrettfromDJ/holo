@@ -3,8 +3,8 @@ import SwiftUI
 import UIKit
 
 /// The card page's hero card in real 3D (the owner's "feel like a video game", Dec 2026): the card
-/// with thickness, its picture on the front with a holo foil and glare that move as it turns, a
-/// Corodex back, floating in the hero's light with a few faint embers drifting up. Drag sideways to spin it
+/// with a little thickness, its picture on the front with a holo foil that moves as it turns, the
+/// real card back, floating in the hero's light with a few faint embers drifting up. Drag sideways to spin it
 /// (it coasts and settles face up or face down), tap to flip it (a burst of sparks). It spins in
 /// when the page opens. Drawn by SceneKit, which stops while a sheet covers the page, when the
 /// page is gone, and moves nothing with Reduce Motion.
@@ -65,7 +65,7 @@ struct Card3DView: UIViewRepresentable {
         // The card's size in scene units (a real card's 63 × 88 mm shape).
         private let w: CGFloat = 2.5
         private var h: CGFloat { w * 900 / 650 }
-        private let depth: CGFloat = 0.04
+        private let depth: CGFloat = 0.015
 
         func makeView(still: Bool) -> SCNView {
             self.still = still
@@ -110,7 +110,7 @@ struct Card3DView: UIViewRepresentable {
             camera.zFar = 100
             let cam = SCNNode()
             cam.camera = camera
-            cam.position = SCNVector3(0, 0.3, 8)
+            cam.position = SCNVector3(0, 0.25, 7.2)
             cam.look(at: SCNVector3(0, 0, 0))
             scene.rootNode.addChildNode(cam)
 
@@ -141,9 +141,9 @@ struct Card3DView: UIViewRepresentable {
             let shape = SCNShape(path: path, extrusionDepth: depth)
             let edge = SCNMaterial()
             edge.lightingModel = .physicallyBased
-            edge.diffuse.contents = UIColor(red: 0.91, green: 0.76, blue: 0.29, alpha: 1)
-            edge.metalness.contents = 0.6
-            edge.roughness.contents = 0.35
+            edge.diffuse.contents = UIColor(white: 0.86, alpha: 1)
+            edge.metalness.contents = 0.0
+            edge.roughness.contents = 0.6
             shape.materials = [edge]
             body.geometry = shape
             spin.addChildNode(body)
@@ -155,7 +155,7 @@ struct Card3DView: UIViewRepresentable {
             spin.addChildNode(front)
 
             let backPlane = SCNPlane(width: w, height: h)
-            backPlane.materials = [Self.faceMaterial(Self.backImage(), foil: false)]
+            backPlane.materials = [Self.faceMaterial(UIImage(named: "CardBack").map(Self.rounded) ?? Self.backImage(), foil: false)]
             back.geometry = backPlane
             back.eulerAngles.y = .pi
             back.position = SCNVector3(0, 0, Float(-depth / 2 - 0.002))
@@ -254,7 +254,7 @@ struct Card3DView: UIViewRepresentable {
             }
         }
 
-        /// The spin-in once the picture is on (then a burst of sparks).
+        /// The spin-in once the picture is on (no sparks on load: the owner's call).
         private func intro() {
             guard !introDone else { return }
             introDone = true
@@ -262,9 +262,6 @@ struct Card3DView: UIViewRepresentable {
             SCNTransaction.begin()
             SCNTransaction.animationDuration = 1.4
             SCNTransaction.animationTimingFunction = CAMediaTimingFunction(controlPoints: 0.16, 1, 0.3, 1)
-            SCNTransaction.completionBlock = { [weak self] in
-                Task { @MainActor in self?.burst() }
-            }
             spin.eulerAngles.y = 0
             SCNTransaction.commit()
             turn = 0
@@ -356,7 +353,7 @@ struct Card3DView: UIViewRepresentable {
             return m
         }
 
-        /// A rainbow sheen over the art window and a soft glare, both following the card's turn.
+        /// A rainbow sheen over the art window, following the card's turn (no glare: the owner's call).
         private static let foilShader = """
         float3 n = _surface.normal;
         float2 uv = _surface.diffuseTexcoord;
@@ -365,10 +362,7 @@ struct Card3DView: UIViewRepresentable {
         float3 rainbow = clamp(abs(fract(float3(band, band + 0.6667, band + 0.3333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
         float sheen = 0.5 + 0.5 * sin(band * 9.0);
         float m = art * 0.55 + 0.1;
-        float2 gp = float2(0.5 + n.x * 1.4, 0.45 - n.y * 1.4);
-        float2 d = uv - gp;
-        float glare = exp(-dot(d, d) * 9.0) * 0.26;
-        _surface.diffuse.rgb = _surface.diffuse.rgb + rainbow * sheen * m * 0.5 * _surface.diffuse.a + glare * _surface.diffuse.a;
+        _surface.diffuse.rgb = _surface.diffuse.rgb + rainbow * sheen * m * 0.5 * _surface.diffuse.a;
         """
 
         private static func glowMaterial(_ color: UIColor, alpha: CGFloat, light: Bool = false) -> SCNMaterial {
