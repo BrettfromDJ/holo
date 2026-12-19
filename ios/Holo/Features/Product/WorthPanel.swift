@@ -13,8 +13,10 @@ struct WorthPanel: View {
     /// The card's TCGplayer page: its stored link, else one built from its TCGplayer number,
     /// opened on the printing shown here and Near Mint (TCGplayer otherwise opens on whatever
     /// it likes, often the cheaper printing in Lightly Played).
-    private var tcgplayerURL: URL? {
-        let p = store.products[productId]
+    private var tcgplayerURL: URL? { Self.url(store.products[productId], printing: printing) }
+
+    /// The product's TCGplayer page, on this printing (Near Mint for singles); nil without one.
+    static func url(_ p: Product?, printing: String?) -> URL? {
         let base = p?.tcgplayerUrl.flatMap(URL.init(string:)) ?? p?.tcgplayerId.flatMap { URL(string: "https://www.tcgplayer.com/product/\($0)") }
         guard let base else { return nil }
         return Self.withPrinting(base, printing: printing ?? p?.printings?.first, sealed: p?.isSealed == true)

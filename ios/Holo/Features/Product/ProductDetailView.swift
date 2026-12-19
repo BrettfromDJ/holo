@@ -54,6 +54,12 @@ struct ProductDetailView: View {
     /// from the right.
     @State private var swipeForward = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The design's unit (1% of the page width) and how far the bars reach down.
+    @State private var unit: CGFloat = 4.02
+    @State private var topInset: CGFloat = 100
+    /// The hero's light, from the card's own colours (shown once worked out).
+    @State private var hue: Double?
+    @State private var hueKnown = false
 
     private var product: Product? { store.products[productId] }
     private var owned: [HoldingView] { store.holdings(for: productId) }
@@ -86,45 +92,58 @@ struct ProductDetailView: View {
     }
 
     var body: some View {
+        let u = unit
         ScrollView {
-            // The website's spacing: 32 under the picture, 24 between the blocks, 32 above the
-            // price history card and 24 between the cards after it.
             VStack(alignment: .leading, spacing: 0) {
-                hero.padding(.top, 8)
-                    .overlay { if extra == nil { pager } }
-                titleBlock.padding(.top, 12)
-                if let extra { extra.padding(.top, 20) }
+                hero
+                quote
+                if let extra { extra.padding(.top, 5 * u) }
                 // A card you own opens here straight away: how yours are doing comes first.
-                if !owned.isEmpty { position.padding(.top, 24) }
-                actions.padding(.top, 24)
-                PriceHistoryCard(productId: productId, printing: printing, owned: owned).padding(.top, 32)
+                if !owned.isEmpty {
+                    CardPosition(product: product, owned: owned) { managing = $0 }
+                }
+                CardPriceHistory(productId: productId, printing: printing, owned: owned)
                 // Catalog cards, and demo ones (sample sales made on the phone).
                 if EbaySalesCache.supports(productId) {
                     // eBay sold comps are Pro (each lookup is a paid call).
                     if Pro.shared.unlocked {
-                        EbaySalesPanel(productId: productId, printing: printing, grade: owned.first(where: { $0.identity.isGraded })?.identity.gradeLabel)
-                            .padding(.top, 24)
+                        CardBlock {
+                            EbaySalesPanel(productId: productId, printing: printing, grade: owned.first(where: { $0.identity.isGraded })?.identity.gradeLabel, v2: true)
+                        }
+                        // Its grade menu opens over what follows.
+                        .zIndex(2)
                     } else {
-                        EbayLockedPanel().padding(.top, 24)
+                        CardBlock { EbayLockedPanel() }
                     }
                 }
                 if !owned.isEmpty {
                     slabTools
-                    history.padding(.top, 24)
+                    history
                     notes
                 }
                 // The same card in other sets, printings, promos and languages.
                 if let product, !product.isSealed {
-                    OtherVersionsRow(product: product)
+                    OtherVersionsRow(product: product, v2: true)
                 }
-                if let error { Text(error).font(.geist(14)).foregroundStyle(Theme.down) }
+                if let error { Text(error).inter(3.4).foregroundStyle(V2.down).padding(.top, 5 * u) }
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 40)
+            .padding(.horizontal, 5.5 * u)
+            .padding(.bottom, 10 * u)
         }
         // Stepping to another card starts its page fresh, at the top.
         .id(productId)
-        .background(Theme.background)
+        // The hero runs up under the status bar and the bar's buttons.
+        .ignoresSafeArea(edges: .top)
+        .background {
+            GeometryReader { g in
+                Color.clear
+                    .onAppear { topInset = g.safeAreaInsets.top; unit = V2.unit(g.size.width) }
+                    .onChange(of: g.safeAreaInsets.top) { _, v in topInset = v }
+                    .onChange(of: g.size.width) { _, w in unit = V2.unit(w) }
+            }
+        }
+        .environment(\.v2u, unit)
+        .background(V2.bg)
         .navigationDestination(item: $openSet) { SetView(set: $0) }
         .navigationDestination(item: $openArtist) { ArtistPage(name: $0) }
         // A card page shows its picture full size, even when opened from a list of thumbnails.
@@ -139,11 +158,10 @@ struct ProductDetailView: View {
         // you own it is the lime "Owned" tag under the set line.
         .toolbar {
             ToolbarItem(placement: .principal) {
-                HStack(spacing: 8) {
-                    Badge(text: product?.isSealed == true ? (product?.productType ?? "Sealed") : "Card", filled: true)
-                    if let rarity = product?.rarity { RarityBadge(rarity: rarity, blurred: true) }
-                }
-                .fixedSize()
+                Text(navTitle)
+                    .font(.inter(4 * unit, .bold)).tracking(-0.035 * 4 * unit)
+                    .foregroundStyle(.white)
+                    .lineLimit(1).minimumScaleFactor(0.7)
             }
             // Everything you can do with this card, in one ⋯ menu (share included). In a sheet it
             // sits on the left, apart from Done on the right (not one combined pill).
@@ -197,6 +215,15 @@ struct ProductDetailView: View {
         // Cards you don't own aren't loaded with your collection: fetch them from the catalog.
         .task(id: "\(productId)|\(product?.setName ?? "")") {
             await findSet()
+        }
+        // The hero's light, from the card's colours (kept until the new picture's are ready).
+        .task(id: CardPalette.url(artProduct)?.absoluteString ?? "") {
+            guard CardPalette.url(artProduct) != nil else { return }
+            if let known = CardPalette.known(artProduct) { hue = known; hueKnown = true; return }
+            let found = await CardPalette.hue(artProduct)
+            guard !Task.isCancelled else { return }
+            hue = found
+            withAnimation(.easeOut(duration: 0.45)) { hueKnown = true }
         }
         .task(id: productId) {
             if chosenPrinting == nil { chosenPrinting = store.takeOpenPrinting(productId) }
@@ -269,36 +296,30 @@ struct ProductDetailView: View {
         [product?.name, headline.map { Format.money($0) }].compactMap { $0 }.joined(separator: " · ")
     }
 
-    /// Above the piece: the set and number, and whether (and how many) you own.
-    private var stageHeader: some View {
-        let owns = owned.reduce(0) { $0 + $1.quantity }
-        let line = [product?.setName, product?.number.map { "#\($0)" }].compactMap { $0 }.joined(separator: " · ")
-        return VStack(spacing: 10) {
-            if !line.isEmpty { MonoLabel(text: line) }
-            if owns > 0 {
-                HStack(spacing: 6) {
-                    SkewTag(text: "Owned" + (owns > 1 ? " ×\(Int(owns))" : ""), icon: "checkmark")
-                    if let id = product?.id, store.isPulled(productId: id) { PulledBadge() }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity)
+    /// "Base Set · #004/102" at the top centre, where a page title would go.
+    private var navTitle: String {
+        [product?.setName.map { OtherVersionsRow.shortSet($0) ?? $0 }, product?.number.map { "#\($0)" }].compactMap { $0 }.joined(separator: " · ")
     }
 
-    /// The piece on a lit stage: the grid and glows behind it (lime when it's up over the month,
-    /// pink when it's down), leaning with the phone like a real card in the light.
-    @ViewBuilder private var hero: some View {
-        let mood = (price?.change30dPct ?? 0) < 0 ? Theme.planPink : Theme.lime
-        VStack(spacing: 22) {
-            stageHeader
+    /// The hero: the card upright on a light made from its own colours, then its name, whether
+    /// you own it, and set · rarity · printing. Runs up under the status bar.
+    private var hero: some View {
+        let u = unit
+        return VStack(alignment: .leading, spacing: 0) {
             piece
+                .frame(maxWidth: .infinity)
+                .frame(height: 97 * u)
+                .overlay { if extra == nil { pager } }
+                // Only the card rises in (each time the arrows step to another): the light stays put.
+                .modifier(Entrance())
+            nameBlock
         }
-        .padding(.top, 20)
-        .padding(.bottom, 36)
-        .frame(maxWidth: .infinity)
-        // Only the card rises in (each time the arrows step to another): the lit backdrop stays put.
-        .modifier(Entrance())
-        .background { ProductStage(mood: mood).padding(.horizontal, -16) }
+        .padding(.top, topInset)
+        .background {
+            CardHeroBackground(hue: hue)
+                .opacity(hueKnown ? 1 : 0)
+                .padding(.horizontal, -5.5 * u)
+        }
     }
 
     /// The art, keyed by printing so it slides across when the printing changes. With more than
@@ -366,29 +387,29 @@ struct ProductDetailView: View {
     }
 
     @ViewBuilder private var pieceArt: some View {
+        let u = unit
+        let shadow = Color(hex: 0x190203).opacity(0x85 / 255.0)
         Group {
             if product == nil {
                 // Still loading the card's details: hold its space empty, no stand-in picture.
-                Color.clear.frame(width: 300, height: 419)
+                Color.clear.frame(width: 62 * u, height: 62 * u * 900 / 650)
             } else if let slab = heroSlab {
-                HoloCard(foil: false, textured: false, cornerRadius: 18) {
-                    HoldingArt(product: artProduct, identity: slab.identity)
-                }
-                .onCardTap { viewingArt = true }
-                .drifting()
-                .frame(width: 286, height: 458)
+                HoldingArt(product: artProduct, identity: slab.identity)
+                    .frame(width: 56 * u, height: 90 * u)
+                    .shadow(color: shadow, radius: 1.5 * u, y: 3 * u)
+                    .onTapGesture { viewingArt = true }
             } else if product?.isSealed == false, product?.imageURL != nil {
-                HoloCard(foil: product?.isFoil == true, textured: false, cornerRadius: 14) {
-                    // Rounded like a real card (about 5% of its width), so the scan's white corners don't show.
-                    ProductImage(product: artProduct, cornerRadius: 15, large: true).frame(width: 300, height: 419)
-                }
-                .onCardTap { viewingArt = true }
-                .drifting()
+                // Upright and bare, rounded like a real card.
+                ProductImage(product: artProduct, cornerRadius: 3.1 * u, large: true)
+                    .frame(width: 62 * u, height: 62 * u * 900 / 650)
+                    .clipShape(RoundedRectangle(cornerRadius: 3.1 * u, style: .continuous))
+                    .shadow(color: shadow, radius: 1.5 * u, y: 3 * u)
+                    .onTapGesture { viewingArt = true }
             } else {
-                HoloCard(foil: false, textured: false, cornerRadius: 28, showsGlare: false) {
-                    SealedWell(product: product, cornerRadius: 30, caption: true).frame(width: 310, height: 310)
-                }
-                .onCardTap { if product?.imageURL != nil { viewingArt = true } }
+                ProductImage(product: artProduct, cornerRadius: 2 * u, large: true)
+                    .frame(width: 76 * u, height: 76 * u)
+                    .shadow(color: shadow, radius: 1.5 * u, y: 3 * u)
+                    .onTapGesture { if product?.imageURL != nil { viewingArt = true } }
             }
         }
         .zoomSource(id: "art", in: artZoom)
@@ -403,109 +424,185 @@ struct ProductDetailView: View {
 
     // MARK: Title, price and changes
 
-    /// The set's name, opening the set when the catalog has it.
-    @ViewBuilder private var setLabel: some View {
-        if let cardSet, let name = product?.setName {
-            Button { Haptics.tap(); openSet = cardSet } label: {
-                (Text(name.noWidow).foregroundStyle(.white).underline(color: .white.opacity(0.35))
-                 + Text("\u{00A0}").foregroundStyle(.white)
-                 + Text(Image(systemName: "chevron.right")).font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.muted))
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Open the set \(name)")
-        } else if let name = product?.setName {
-            Text(name.noWidow).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
-        }
+    /// The name without the number sellers add ("Charizard ex - 199/165"): the number is in the bar.
+    private var shownName: String {
+        guard let name = product?.name else { return " " }
+        let short = name.replacingOccurrences(of: #"\s+-\s+#?[A-Za-z]{0,5}\d+(/[A-Za-z]{0,5}\d+)?\s*$"#, with: "", options: .regularExpression)
+        return short.isEmpty ? name : short
     }
 
-    private var titleBlock: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Until the name arrives, the space it takes stays empty (no "Loading…" flashing by).
-            DisplayText(text: product?.name ?? " ", size: 34)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            // The set's name opens the set (when the catalog has it), then number and printing.
-            // One line when it fits; else the set on its own line(s) and the number under it,
-            // never squeezed into a narrow column beside it.
-            let rest = [product?.number.map { "#\($0)" }, printings.count > 1 || printing == "Normal" ? nil : printing].compactMap { $0 }.joined(separator: " · ")
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) {
-                    setLabel
-                    if !rest.isEmpty { Text("· " + rest).foregroundStyle(Theme.muted).fixedSize() }
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    setLabel
-                    if !rest.isEmpty { Text(rest).foregroundStyle(Theme.muted) }
+    /// The name with "Owned ×2", then set · rarity · printing (the set opens its page), who drew
+    /// it, and the printings to switch between.
+    private var nameBlock: some View {
+        let u = unit
+        let owns = owned.reduce(0) { $0 + $1.quantity }
+        let pulled = product.map { store.isPulled(productId: $0.id) } ?? false
+        let meta = [product?.setName, product?.rarity, printing].compactMap { $0 }.filter { !$0.isEmpty }
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 3 * u) {
+                Text(shownName)
+                    .inter(8.7, .bold, track: -0.066)
+                    .foregroundStyle(.white)
+                    .lineLimit(2).minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if owns > 0 {
+                    HStack(spacing: 1.6 * u) {
+                        Image(systemName: "checkmark").font(.system(size: 3 * u, weight: .bold))
+                        Text("Owned ×\(owns.rounded() == owns ? String(Int(owns)) : owns.formatted())" + (pulled ? " · Pulled" : ""))
+                    }
+                    .inter(3.35, .bold, track: -0.02)
+                    .foregroundStyle(.white)
+                    .lineLimit(1).fixedSize()
+                    .padding(.horizontal, 3 * u).padding(.vertical, 1.6 * u)
+                    .background(Capsule().fill(Color.white.opacity(0x10 / 255.0)))
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(0x20 / 255.0), lineWidth: 1))
                 }
             }
-            .font(.geist(15))
-            .padding(.top, 6)
+            if !meta.isEmpty {
+                Group {
+                    if let cardSet {
+                        Button { Haptics.tap(); openSet = cardSet } label: {
+                            metaLine(meta).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(meta.joined(separator: ", ")). Open the set")
+                    } else {
+                        metaLine(meta)
+                    }
+                }
+                .padding(.top, u)
+            }
             // Who drew it: opens every card by the same artist.
             if let artist = product?.artist, !artist.isEmpty {
                 Button { Haptics.tap(); openArtist = artist } label: {
-                    (Text("Illustrated by ").foregroundStyle(Theme.muted)
-                     + Text(artist).foregroundStyle(.white).underline(color: .white.opacity(0.35))
-                     + Text("\u{00A0}")
-                     + Text(Image(systemName: "chevron.right")).font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.muted))
-                        .font(.geist(14))
+                    (Text("Illustrated by ") + Text(artist).foregroundColor(.white) + Text("\u{00A0}›"))
+                        .inter(3.25, track: -0.012)
+                        .foregroundStyle(V2.muted)
                         .multilineTextAlignment(.leading)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .padding(.top, 4)
+                .padding(.top, 1.5 * u)
                 .accessibilityLabel("Illustrated by \(artist). Open the artist's cards")
             }
             // Different printings sell for different prices: switch between them.
             if printings.count > 1 {
-                ChipPicker(options: printings.map { ($0, $0) }, selection: Binding(get: { printing ?? "" }, set: { p in
-                    selectPrinting(p)
-                }), scrolls: true)
-                .padding(.top, 14)
-            }
-            Group {
-                if let market = headline {
-                    CountingText(value: market, format: { Format.money($0) })
-                } else {
-                    Text(Format.money(nil))
-                }
-            }
-            .font(.display(52)).tracking(-2.1).monospacedDigit().displayTrim(52).padding(.top, 12)
-            // An old price stays white (no grey text); the line under it says when it's from.
-            // Tap the price: where it comes from, and what eBay's recent sales say.
-            .contentShape(Rectangle())
-            .onTapGesture { priceInfo = headlineInfo }
-            // The headline is a single's Near Mint, ungraded price: say so.
-            if product?.isSealed == false {
-                Text("TCGplayer market price · ungraded").font(.geist(13)).foregroundStyle(Theme.muted).padding(.top, 4)
-            }
-            // The headline is the Near Mint (ungraded) price; copies you own that differ are listed here.
-            let differing = owned.filter { $0.identity.isGraded || $0.isConditionEstimate }
-            if !differing.isEmpty {
-                HStack(spacing: 8) {
-                    ForEach(differing) { h in
-                        HStack(spacing: 4) {
-                            Text("Your").foregroundStyle(Theme.muted)
-                            Tag(text: h.label ?? "", tint: h.identity.isGraded ? .white : (CardCondition(rawValue: h.identity.condition)?.tint ?? .white))
-                            Text((h.isConditionEstimate ? "≈ " : "") + Format.money(h.price)).fontWeight(.semibold)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 2 * u) {
+                        ForEach(printings, id: \.self) { p in
+                            let on = p == printing
+                            Button { selectPrinting(p) } label: {
+                                Text(p).inter(3.3, .bold, track: -0.02)
+                                    .foregroundStyle(on ? .white : Color(hex: 0xB7B2C3))
+                                    .padding(.horizontal, 3.6 * u).padding(.vertical, 2 * u)
+                                    .background(Capsule().fill(on ? Color(hex: 0x4054FF) : Color(hex: 0x14151D)))
+                                    .contentShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(on ? .isSelected : [])
                         }
                     }
                 }
-                .font(.geist(13)).monospacedDigit()
-                .padding(.top, 8)
+                .padding(.top, 4 * u)
             }
-            HStack(spacing: 8) {
-                change("24h", price?.change24hPct ?? histChange(1)).modifier(PopIn(delay: 0.35))
-                change("7d", price?.change7dPct ?? histChange(7)).modifier(PopIn(delay: 0.45))
-                change("30d", price?.change30dPct ?? histChange(30)).modifier(PopIn(delay: 0.55))
-            }
-            .padding(.top, 12)
-            Text(sourceLine(price != nil
-                 ? (price?.source == "pricecharting" ? "Ungraded price via PriceCharting (no TCGplayer price)" : "Market price via TCG API")
-                    + (price?.updatedAt.flatMap(relative).map { " · updated \($0)" } ?? "")
-                 : (hist.last.map { "Last market price \($0.day.formatted(date: .abbreviated, time: .omitted)) · no current price yet" } ?? "No market price available. Not counted as $0.")))
-                .font(.geist(12)).foregroundStyle(Theme.subtle)
-                .padding(.top, 12)
         }
+    }
+
+    private func metaLine(_ parts: [String]) -> some View {
+        Text(parts.joined(separator: "  ·  "))
+            .inter(3.65, track: -0.02)
+            .foregroundStyle(Color(hex: 0xBAB9C4))
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// The price: big with paler cents, where it's from on the right, the 24h / 7d / 30d changes,
+    /// Add more and TCGplayer, then the source and when it was updated.
+    private var quote: some View {
+        let u = unit
+        let sealed = product?.isSealed == true
+        let source = price == nil ? "Last stored price" : (price?.source == "pricecharting" ? "PriceCharting" : "TCGplayer market")
+        let kind = sealed ? "Sealed" : "Ungraded"
+        let differing = owned.filter { $0.identity.isGraded || $0.isConditionEstimate }
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 3 * u) {
+                Group {
+                    if let market = headline {
+                        V2Counter(value: market, delay: 0.1) { Self.priceText($0) }
+                    } else {
+                        Text(Format.money(nil))
+                    }
+                }
+                .inter(10.8, .bold, track: -0.075)
+                .monospacedDigit()
+                .foregroundStyle(.white)
+                .lineLimit(1).minimumScaleFactor(0.5)
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 0.5 * u) {
+                    Text(source)
+                    Text(kind)
+                }
+                .inter(3.25, track: -0.012)
+                .foregroundStyle(V2.muted)
+                .multilineTextAlignment(.trailing)
+                .fixedSize()
+                .padding(.top, 1.5 * u)
+            }
+            // Tap the price: where it comes from, and what eBay's recent sales say.
+            .contentShape(Rectangle())
+            .onTapGesture { priceInfo = headlineInfo }
+            .accessibilityAddTraits(.isButton)
+            // The headline is the Near Mint (ungraded) price; copies you own that differ are listed here.
+            if !differing.isEmpty {
+                Text(differing.map { "Your \($0.label ?? "copy") \($0.isConditionEstimate ? "≈ " : "")\(Format.money($0.price))" }.joined(separator: "  ·  "))
+                    .inter(3.25, track: -0.012).monospacedDigit()
+                    .foregroundStyle(V2.muted)
+                    .padding(.top, 1.5 * u)
+            }
+            HStack(spacing: 0) {
+                change("24h", price?.change24hPct ?? histChange(1))
+                Spacer(minLength: 2 * u)
+                change("7d", price?.change7dPct ?? histChange(7))
+                Spacer(minLength: 2 * u)
+                change("30d", price?.change30dPct ?? histChange(30))
+            }
+            .padding(.top, 3 * u)
+            HStack(spacing: 2 * u) {
+                Button { adding = true } label: {
+                    CardButtonLabel(title: owned.isEmpty ? "Add to Portfolio" : "Add more", icon: "plus", leading: true, primary: true)
+                }
+                .buttonStyle(V2Press())
+                if let url = WorthPanel.url(product, printing: printing) {
+                    Link(destination: url) { CardButtonLabel(title: "TCGplayer", icon: "arrow.up.right") }
+                        .buttonStyle(V2Press())
+                        .accessibilityLabel("View on TCGplayer")
+                }
+            }
+            .padding(.top, 4 * u)
+            Text(sourceLine)
+                .inter(3, track: -0.01)
+                .foregroundStyle(V2.muted)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 3 * u)
+        }
+        .padding(.top, 6 * u)
+    }
+
+    /// "$1,000" with ".69" paler.
+    private static func priceText(_ value: Double) -> Text {
+        let s = Format.money(value)
+        guard let dot = s.lastIndex(of: ".") else { return Text(s) }
+        return Text(String(s[..<dot])) + Text(String(s[dot...])).foregroundColor(Color(hex: 0xC3C9EA))
+    }
+
+    /// "TCG API · Updated 22h ago".
+    private var sourceLine: String {
+        guard let price else {
+            return hist.last.map { "Last market price \($0.day.formatted(date: .abbreviated, time: .omitted)) · no current price yet" } ?? "No market price available. Not counted as $0."
+        }
+        let from = price.source == "pricecharting" ? "PriceCharting" : "TCG API"
+        return from + (price.updatedAt.flatMap(relative).map { " · Updated \($0)" } ?? "")
     }
 
     /// What the headline price is and where it's from, for its tap.
@@ -536,14 +633,16 @@ struct ProductDetailView: View {
     }
 
     private func change(_ label: String, _ pct: Double?) -> some View {
-        HStack(spacing: 6) {
-            Text(label).foregroundStyle(Theme.subtle)
-            Text(Format.signedPercent(pct.map { $0 / 100 })).fontWeight(.semibold).monospacedDigit().foregroundStyle(Theme.tone(pct))
+        let ratio = pct.map { $0 / 100 }
+        let tone = V2Pill.tone(ratio)
+        let color: Color = pct == nil ? V2.muted : (tone == .up ? V2.up : (tone == .down ? V2.down : Color(hex: 0xCCD0E0)))
+        return HStack(spacing: unit) {
+            Text(label).foregroundStyle(V2.muted)
+            Text(cardPercent(ratio)).fontWeight(.bold).monospacedDigit().foregroundStyle(color)
         }
-        .font(.geist(13))
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4)
-        .background(Capsule().fill(Theme.surface))
+        .inter(3.4, track: -0.02)
+        .lineLimit(1)
+        .fixedSize()
     }
 
     private func relative(_ iso: String) -> String? {
@@ -557,33 +656,6 @@ struct ProductDetailView: View {
     }
 
     // MARK: The action row
-
-    private var actions: some View {
-        VStack(spacing: 10) {
-            // The same lime button as Overview's, on its own. Adding to a deal, selling, What if,
-            // watching, the wishlist, lists and portfolios are all in the ⋯ menu at the top right.
-            Button { adding = true } label: { Label(owned.isEmpty ? "Add to Portfolio" : "Add more", systemImage: "plus").lineLimit(1) }
-                .buttonStyle(Button3D(kind: .lime, height: 48))
-                // No looping sheen or glow (like Overview's): the page should rest when still.
-                .environment(\.inGlassBar, true)
-            // Right under it: the card on TCGplayer, a quieter glass button (singles only).
-            if let product, !product.isSealed {
-                WorthPanel(productId: productId, printing: printing, nm: price?.market ?? 0, owned: owned)
-            }
-        }
-        .alert("New list", isPresented: $naming) {
-            TextField("Grails, For sale at the show…", text: $newShelf)
-            Button("Cancel", role: .cancel) { newShelf = "" }
-            Button("Create") {
-                let name = String(newShelf.trimmingCharacters(in: .whitespaces).prefix(40))
-                newShelf = ""
-                guard !name.isEmpty else { return }
-                Task { await run { _ = try await groups.createShelf(name, productIds: [productId]) } }
-            }
-        } message: {
-            Text("Lists group cards however you like: favorites, want lists, or cards to sell at a show. They show as filters on\u{00A0}Portfolio.")
-        }
-    }
 
     /// The ⋯ button at the top right: everything the page can do, in our own action sheet.
     private var moreMenu: some View {
@@ -656,117 +728,72 @@ struct ProductDetailView: View {
         return SheetAction(title: title, icon: icon, children: [rows])
     }
 
-    // MARK: Your position
-
-    private var position: some View {
-        let qty = owned.reduce(0) { $0 + $1.quantity }
-        let value = owned.reduce(0) { $0 + ($1.value ?? 0) }
-        let cost = owned.reduce(0) { $0 + $1.costBasis }
-        let pricedCost = owned.filter { $0.value != nil }.reduce(0) { $0 + $1.costBasis }
-        let gain = value - pricedCost
-        let realized = owned.reduce(0) { $0 + $1.realizedGain }
-        let kind = HoldingCategory.of(product, copies: owned)
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: 10) {
-                PageHeader(title: "Your position", size: 22)
-                kind.tag()
-            }
-            .padding(.bottom, 16)
-            // Three plain figures: how many, what you paid, and how far up or down (profit from
-            // sales only when you've sold some).
-            HStack(alignment: .top, spacing: 24) {
-                stat("You own", "×" + qty.formatted(), .white)
-                stat("Paid", Format.money(cost), .white)
-                stat(gain >= 0 ? "Up" : "Down", Format.money(abs(gain)) + (pricedCost > 0 ? " (\(Format.signedPercent(gain / pricedCost)))" : ""), Theme.tone(gain))
-                if realized != 0 {
-                    stat("From sales", Format.signedMoney(realized), Theme.tone(realized))
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Rectangle().fill(Theme.border).frame(height: 1).padding(.top, 24)
-            ForEach(Array(owned.enumerated()), id: \.element.id) { i, h in
-                if i > 0 { Rectangle().fill(Theme.border).frame(height: 1) }
-                Button { managing = h } label: {
-                    HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("\(Int(h.quantity)) × \(h.label ?? (product?.isSealed == true ? "Sealed" : "Near Mint"))").font(.geist(14, .medium))
-                            Text("\(h.lots.count) open lot\(h.lots.count == 1 ? "" : "s") · avg \(Format.money(h.avgCost))").font(.geist(12)).foregroundStyle(Theme.muted).monospacedDigit()
-                        }
-                        Spacer()
-                        HStack(spacing: 6) {
-                            Text(Format.signedMoney(h.gain)).font(.geist(13)).monospacedDigit().foregroundStyle(Theme.tone(h.gain))
-                            DeltaPill(ratio: h.gainRatio, size: 11)
-                        }
-                        Image(systemName: "ellipsis").font(.system(size: 13)).foregroundStyle(Theme.muted)
-                    }
-                    // The last row sits on the panel's own edge (no extra gap under it).
-                    .padding(.top, 14).padding(.bottom, i == owned.count - 1 ? 0 : 14)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("copy-row")
-            }
-        }
-        .padding(4)
-        .tinted(kind.color)
-    }
-
-    private func stat(_ label: String, _ value: String, _ tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.geist(12)).foregroundStyle(Theme.muted)
-            Text(value).font(.geist(17, .semibold)).monospacedDigit().foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.7)
-        }
-    }
-
     // MARK: Slabs: cert number and bumper
 
     /// For each graded copy you own: its cert number (with a lookup link) and its bumper.
     @ViewBuilder private var slabTools: some View {
+        let u = unit
         let slabs = owned.filter(\.identity.isGraded)
         if !slabs.isEmpty {
-            VStack(alignment: .leading, spacing: 14) {
-                PageHeader(title: slabs.count == 1 ? "Your slab" : "Your slabs", size: 22)
-                ForEach(slabs) { h in
-                    let cert = grading.certs[h.identity.key]
-                    let bumper = Bumper.byId(grading.bumpers[h.identity.key])
-                    VStack(alignment: .leading, spacing: 10) {
-                        if slabs.count > 1 { MonoLabel(text: h.identity.gradeLabel ?? "Slab") }
-                        HStack(spacing: 10) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Cert number").font(.geist(12)).foregroundStyle(Theme.muted)
-                                Text(cert ?? "Not added").font(.mono(15, .medium)).foregroundStyle(cert == nil ? Theme.subtle : .white)
+            CardBlock {
+                VStack(alignment: .leading, spacing: 0) {
+                    CardHeading(title: slabs.count == 1 ? "Your slab" : "Your slabs")
+                    ForEach(slabs) { h in
+                        let cert = grading.certs[h.identity.key]
+                        let bumper = Bumper.byId(grading.bumpers[h.identity.key])
+                        VStack(alignment: .leading, spacing: 0) {
+                            if slabs.count > 1 {
+                                Text(h.identity.gradeLabel ?? "Slab").inter(3.7, .bold).foregroundStyle(.white).padding(.bottom, 2 * u)
                             }
-                            Spacer()
-                            if let cert, let company = h.identity.gradeCompany, let url = URL(string: Grading.certLookupURL(company: company, cert: cert)) {
-                                Link(destination: url) { Label("Look up", systemImage: "arrow.up.right.square") }
-                                    .buttonStyle(Button3D(kind: .dark, fullWidth: false, height: 36))
-                            }
-                            Button(cert == nil ? "Add" : "Edit") { certFor = h }
-                                .buttonStyle(Button3D(kind: .dark, fullWidth: false, height: 36))
-                        }
-                        Rectangle().fill(Theme.border).frame(height: 1)
-                        Button { bumperFor = h } label: {
-                            HStack(spacing: 10) {
-                                Circle().fill(bumper?.fill ?? LinearGradient(colors: [.clear], startPoint: .top, endPoint: .bottom))
-                                    .overlay(Circle().strokeBorder(.white.opacity(0.2)))
-                                    .overlay { if bumper == nil { Image(systemName: "plus").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.muted) } }
-                                    .frame(width: 22, height: 22)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Bumper").font(.geist(12)).foregroundStyle(Theme.muted)
-                                    Text(bumper?.name ?? "Add a bumper").font(.geist(15, .medium))
+                            HStack(spacing: 2 * u) {
+                                VStack(alignment: .leading, spacing: u) {
+                                    Text("Cert number").inter(3.25, track: -0.012).foregroundStyle(V2.muted)
+                                    Text(cert ?? "Not added").font(.mono(3.8 * u, .medium)).foregroundStyle(cert == nil ? V2.muted : .white)
                                 }
                                 Spacer()
-                                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.subtle)
+                                if let cert, let company = h.identity.gradeCompany, let url = URL(string: Grading.certLookupURL(company: company, cert: cert)) {
+                                    Link(destination: url) { smallButton("Look up", icon: "arrow.up.right") }.buttonStyle(V2Press())
+                                }
+                                Button { certFor = h } label: { smallButton(cert == nil ? "Add" : "Edit", icon: nil) }.buttonStyle(V2Press())
                             }
-                            .contentShape(Rectangle())
+                            .padding(.vertical, 3.5 * u)
+                            Rectangle().fill(V2.line).frame(height: 1)
+                            Button { bumperFor = h } label: {
+                                HStack(spacing: 3 * u) {
+                                    Circle().fill(bumper?.fill ?? LinearGradient(colors: [.clear], startPoint: .top, endPoint: .bottom))
+                                        .overlay(Circle().strokeBorder(.white.opacity(0.2)))
+                                        .overlay { if bumper == nil { Image(systemName: "plus").font(.system(size: 2.6 * u, weight: .semibold)).foregroundStyle(V2.muted) } }
+                                        .frame(width: 6 * u, height: 6 * u)
+                                    VStack(alignment: .leading, spacing: u) {
+                                        Text("Bumper").inter(3.25, track: -0.012).foregroundStyle(V2.muted)
+                                        Text(bumper?.name ?? "Add a bumper").inter(3.8, .bold).foregroundStyle(.white)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right").font(.system(size: 3 * u, weight: .semibold)).foregroundStyle(V2.muted)
+                                }
+                                .padding(.vertical, 3.5 * u)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
+                        .padding(.top, 2 * u)
                     }
-                    .surface(padding: 16)
                 }
             }
-            .padding(.top, 24)
         }
+    }
+
+    private func smallButton(_ title: String, icon: String?) -> some View {
+        HStack(spacing: 1.2 * unit) {
+            Text(title)
+            if let icon { Image(systemName: icon).font(.system(size: 2.8 * unit, weight: .bold)) }
+        }
+        .inter(3.3, .bold)
+        .foregroundStyle(.white)
+        .padding(.horizontal, 3.6 * unit)
+        .frame(height: 8.6 * unit)
+        .background(Capsule().fill(Color(hex: 0x1A1C26)))
+        .contentShape(Capsule())
     }
 
     // MARK: Purchase history and notes
@@ -774,56 +801,38 @@ struct ProductDetailView: View {
     private var entries: [Txn] { owned.flatMap { store.entries(for: $0.identity) }.sorted { $0.date > $1.date } }
 
     private var history: some View {
+        let u = unit
         let entries = self.entries
-        return VStack(alignment: .leading, spacing: 0) {
-            PageHeader(title: "Purchase history", size: 22).padding(.bottom, 14)
-            ForEach(entries, id: \.id) { t in
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 4) {
-                            Text(t.kind == .sale ? "Sale" : "Purchase").font(.geist(14, .medium))
-                            Text("· \(Int(abs(t.quantity))) × \(Format.money(t.unitPrice))").font(.geist(14)).foregroundStyle(Theme.muted).monospacedDigit()
-                            if store.wasEdited(t) { Tag(text: "Edited", tint: Theme.muted).padding(.leading, 4) }
-                        }
-                        .lineLimit(1)
-                        Text([Format.isoDay.date(from: t.date)?.formatted(date: .abbreviated, time: .omitted), t.source].compactMap { $0 }.joined(separator: " · "))
-                            .font(.geist(12)).foregroundStyle(Theme.muted).lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
-                    Text((t.kind == .sale ? "+" : "") + Format.money(t.kind == .sale ? t.saleProceeds : t.acquisitionCost)).font(.geist(14)).monospacedDigit()
-                    Menu {
-                        Button { editing = t } label: { Label("Edit", systemImage: "pencil") }
-                        Button(role: .destructive) { deleting = t } label: { Label("Delete", systemImage: "trash") }
-                    } label: {
-                        // No taller than the row's two lines of text.
-                        Image(systemName: "ellipsis").font(.system(size: 13)).foregroundStyle(Theme.muted).frame(width: 36, height: 36).contentShape(Rectangle())
-                    }
+        return CardBlock {
+            VStack(alignment: .leading, spacing: 0) {
+                CardHeading(title: "Purchase history").padding(.bottom, 1.5 * u)
+                ForEach(entries, id: \.id) { t in
+                    CardPurchaseRow(entry: t, product: artProduct, edited: store.wasEdited(t),
+                                    onEdit: { editing = t }, onDelete: { deleting = t })
                 }
-                // The first row starts right under the heading, the last ends on the panel's edge.
-                .padding(.top, t.id == entries.first?.id ? 0 : 10)
-                .padding(.bottom, t.id == entries.last?.id ? 0 : 10)
-                if t.id != entries.last?.id { Rectangle().fill(Theme.border).frame(height: 1) }
-            }
-            if entries.isEmpty {
-                Text("No active entries.").font(.geist(14)).foregroundStyle(Theme.muted).padding(.vertical, 4)
-            }
-            let hidden = store.hiddenEntries(productId: productId)
-            if !hidden.isEmpty {
-                Rectangle().fill(Theme.border).frame(height: 1).padding(.top, 8)
-                Button("\(showHidden ? "Hide" : "Show") deleted & edit records (\(hidden.count))") { showHidden.toggle() }
-                    .font(.geist(12, .medium)).foregroundStyle(Theme.subtle)
-                    .padding(.top, 12)
-                if showHidden {
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(hidden, id: \.id) { t in
-                            Text(hiddenLine(t)).font(.geist(12)).monospacedDigit().foregroundStyle(Theme.subtle)
-                        }
+                if entries.isEmpty {
+                    Text("No active entries.").inter(3.4).foregroundStyle(V2.muted).padding(.vertical, 3 * u)
+                }
+                let hidden = store.hiddenEntries(productId: productId)
+                if !hidden.isEmpty {
+                    Button { withAnimation(.easeInOut(duration: 0.2)) { showHidden.toggle() } } label: {
+                        Text("\(showHidden ? "Hide" : "Show") deleted & edit records (\(hidden.count))")
+                            .inter(3.25, .bold, track: -0.012).foregroundStyle(V2.accent)
+                            .contentShape(Rectangle())
                     }
-                    .padding(.top, 8)
+                    .buttonStyle(.plain)
+                    .padding(.top, 3 * u)
+                    if showHidden {
+                        VStack(alignment: .leading, spacing: 1.5 * u) {
+                            ForEach(hidden, id: \.id) { t in
+                                Text(hiddenLine(t)).inter(3.1, track: -0.01).monospacedDigit().foregroundStyle(V2.muted)
+                            }
+                        }
+                        .padding(.top, 2 * u)
+                    }
                 }
             }
         }
-        .surface(padding: 20)
     }
 
     private func hiddenLine(_ t: Txn) -> String {
@@ -837,19 +846,21 @@ struct ProductDetailView: View {
     }
 
     @ViewBuilder private var notes: some View {
+        let u = unit
         let withNotes = entries.filter { !($0.notes ?? "").isEmpty }
         if !withNotes.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                PageHeader(title: "Notes", size: 22).padding(.bottom, 4)
-                ForEach(withNotes, id: \.id) { t in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(t.notes ?? "").font(.geist(14))
-                        Text(Format.isoDay.date(from: t.date)?.formatted(date: .abbreviated, time: .omitted) ?? t.date).font(.geist(12)).foregroundStyle(Theme.subtle)
+            CardBlock {
+                VStack(alignment: .leading, spacing: 4 * u) {
+                    CardHeading(title: "Notes")
+                    ForEach(withNotes, id: \.id) { t in
+                        VStack(alignment: .leading, spacing: u) {
+                            Text(t.notes ?? "").inter(3.7, track: -0.02).foregroundStyle(.white)
+                            Text(Format.isoDay.date(from: t.date)?.formatted(date: .abbreviated, time: .omitted) ?? t.date)
+                                .inter(3.1, track: -0.01).foregroundStyle(V2.muted)
+                        }
                     }
                 }
             }
-            .surface(padding: 20)
-            .padding(.top, 24)
         }
     }
 

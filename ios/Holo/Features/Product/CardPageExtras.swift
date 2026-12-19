@@ -8,10 +8,68 @@ import UIKit
 /// product per session.
 struct OtherVersionsRow: View {
     var product: Product
+    /// The card page's Coradex-V2 look: a rule, the heading, full cards with a dark price pill.
+    var v2 = false
     @Environment(CollectionStore.self) private var store
+    @Environment(\.v2u) private var u
     @State private var versions: [SearchHit] = []
 
     var body: some View {
+        if v2 { v2Body } else { plainBody }
+    }
+
+    private var v2Body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if versions.isEmpty {
+                Color.clear.frame(height: 0)
+            } else {
+                CardBlock {
+                    VStack(alignment: .leading, spacing: 0) {
+                        CardHeading(title: "Similar cards")
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            LazyHStack(alignment: .top, spacing: 3 * u) {
+                                ForEach(versions) { hit in
+                                    CardLink(productId: hit.product.id, product: hit.product) {
+                                        similar(hit)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .simultaneousGesture(TapGesture().onEnded { store.seed(hit) })
+                                }
+                            }
+                        }
+                        .contentMargins(.trailing, 5.5 * u, for: .scrollContent)
+                        .padding(.trailing, -5.5 * u)
+                        .frame(height: 51 * u)
+                        .padding(.top, 5 * u)
+                        .imageMaxPixel(480)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .task(id: product.id) { await load() }
+    }
+
+    /// A similar card: upright, full, its price on a dark pill at the bottom left.
+    private func similar(_ hit: SearchHit) -> some View {
+        ProductImage(product: hit.pictured, cornerRadius: 1.7 * u)
+            .frame(width: 51 * u * 650 / 900, height: 51 * u)
+            .clipShape(RoundedRectangle(cornerRadius: 1.7 * u, style: .continuous))
+            .overlay(alignment: .bottomLeading) {
+                if let market = hit.market {
+                    Text(Format.money(market))
+                        .inter(3.6, .bold, track: -0.02).monospacedDigit().foregroundStyle(.white)
+                        .lineLimit(1).fixedSize()
+                        .padding(.horizontal, 3 * u).padding(.vertical, 1.5 * u)
+                        .background(Capsule().fill(Color.black.opacity(0.55)))
+                        .padding(.leading, 1.8 * u).padding(.bottom, 2.2 * u)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(hit.product.name), \(Self.shortSet(hit.product.setName) ?? ""), \(Format.money(hit.market))")
+    }
+
+    private var plainBody: some View {
         // A container that's always there (an empty one would never start its task); nothing
         // shows, and no space is taken, until versions are found.
         VStack(alignment: .leading, spacing: 0) {
