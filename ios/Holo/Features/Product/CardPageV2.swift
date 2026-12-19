@@ -20,7 +20,7 @@ private func hex(_ v: UInt32, _ at: CGFloat, _ alpha: Double = 1) -> Gradient.St
 enum CardPalette {
     private static var memory: [String: Double] = [:]
     private static let store = UserDefaults.standard
-    private static let storeKey = "card-hues-v1"
+    private static let storeKey = "card-hues-v2"
 
     private static func saved() -> [String: Double] { store.dictionary(forKey: storeKey) as? [String: Double] ?? [:] }
 
@@ -90,7 +90,10 @@ enum CardPalette {
             if mx == r { hue = (g - b) / d } else if mx == g { hue = (b - r) / d + 2 } else { hue = (r - g) / d + 4 }
             hue *= 60
             if hue < 0 { hue += 360 }
-            let weight: Double = sat * sat * mx
+            // Yellows (the art's frame, the card's border) count for much less: the card's
+            // own colour wins (Charizard reads orange-red, not gold).
+            let yellow = hue > 38 && hue < 68
+            let weight: Double = sat * sat * mx * (yellow ? 0.25 : 1)
             let k = Int(hue / 15) % 24
             buckets[k] += weight
             sumX[k] += cos(hue * .pi / 180) * weight
@@ -144,18 +147,33 @@ struct CardHeroBackground: View {
 
 // MARK: - Shared pieces
 
-/// A section on the page: the thin rule across, then its content 7u under it.
+/// A section on the page: its own soft panel (a faint fill and a hairline edge), so each part of
+/// the page reads apart from the next (the owner's "more distinct sections"; were thin rules).
 struct CardBlock<Content: View>: View {
-    var top: CGFloat = 8
+    var top: CGFloat = 4
+    /// A soft blue light inside the panel (the price chart's).
+    var glow = false
     @ViewBuilder var content: () -> Content
     @Environment(\.v2u) private var u
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Rectangle().fill(V2.line).frame(height: 1)
-            content().padding(.top, 7 * u)
-        }
-        .padding(.top, top * u)
+        let shape = RoundedRectangle(cornerRadius: 6 * u, style: .continuous)
+        content()
+            .padding(.horizontal, 5 * u)
+            .padding(.vertical, 5.5 * u)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                ZStack {
+                    shape.fill(Color(hex: 0x12141C))
+                    if glow {
+                        CSSRadial(rx: 0.7, ry: 0.48, at: UnitPoint(x: 0.79, y: 0.52), stops: [hex(0x293EFF, 0, 0x2B / 255.0), hex(0x293EFF, 1, 0)])
+                            .clipShape(shape)
+                    }
+                }
+                .allowsHitTesting(false)
+            }
+            .overlay(shape.strokeBorder(Color.white.opacity(0.07), lineWidth: 1).allowsHitTesting(false))
+            .padding(.top, top * u)
     }
 }
 
@@ -497,7 +515,7 @@ struct CardPriceHistory: View {
         let points = memo.points(all, range: range)
         let buys: [CardBuy] = purchases(since: points.first?.date)
         let shown = nearest(points)
-        CardBlock {
+        CardBlock(glow: true) {
             VStack(alignment: .leading, spacing: 0) {
                 CardHeading(title: "Market price history")
                 period(points, shown: shown).padding(.top, 2 * u)
@@ -519,12 +537,6 @@ struct CardPriceHistory: View {
                 }
                 .padding(.top, 4 * u)
             }
-        }
-        .background {
-            // A soft blue light behind the chart, as on the Portfolio page.
-            CSSRadial(rx: 0.7, ry: 0.48, at: UnitPoint(x: 0.79, y: 0.52), stops: [hex(0x293EFF, 0, 0x2B / 255.0), hex(0x293EFF, 1, 0)])
-                .padding(.horizontal, -6 * u)
-                .allowsHitTesting(false)
         }
         .proPaywall($paywall)
     }
@@ -654,7 +666,6 @@ struct CardPriceHistory: View {
     private var chips: some View {
         HStack(spacing: 0) {
             ForEach(Array(Self.ranges.enumerated()), id: \.element.0) { i, r in
-                if i > 0 { Spacer(minLength: 0) }
                 let on = r.0 == range
                 let locked = !pro.unlocked && r.0 != 30
                 Button {
@@ -676,7 +687,7 @@ struct CardPriceHistory: View {
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .frame(width: (89 - 2.4) * u * 0.24)
+                .frame(maxWidth: .infinity)
                 .accessibilityLabel(locked ? "\(r.1), Pro" : r.1)
             }
         }

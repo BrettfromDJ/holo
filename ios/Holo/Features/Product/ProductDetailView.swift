@@ -62,6 +62,8 @@ struct ProductDetailView: View {
     @State private var hueKnown = false
     /// The 3D card is set up once the page has slid in, and replaces the flat picture when drawn.
     @State private var mount3D = false
+    /// Scrolled past the hero: a dark backdrop fades in behind the bar so text never runs under it.
+    @State private var scrolled = false
     @State private var card3DReady = false
 
     private var product: Product? { store.products[productId] }
@@ -116,7 +118,7 @@ struct ProductDetailView: View {
                         // Its grade menu opens over what follows.
                         .zIndex(2)
                     } else {
-                        CardBlock { EbayLockedPanel() }
+                        EbayLockedPanel().padding(.top, 4 * u)
                     }
                 }
                 if !owned.isEmpty {
@@ -132,6 +134,25 @@ struct ProductDetailView: View {
             }
             .padding(.horizontal, 5.5 * u)
             .padding(.bottom, 10 * u)
+            .background(alignment: .top) {
+                GeometryReader { g in
+                    Color.clear.preference(key: CardScrollTop.self, value: g.frame(in: .named("cardScroll")).minY)
+                }
+            }
+        }
+        .coordinateSpace(name: "cardScroll")
+        .onPreferenceChange(CardScrollTop.self) { y in
+            let past = y < -45 * unit
+            if past != scrolled { withAnimation(.easeOut(duration: 0.2)) { scrolled = past } }
+        }
+        // Behind the bar once scrolled: the page's dark, fading out downwards (no hard edge).
+        .overlay(alignment: .top) {
+            LinearGradient(stops: [.init(color: V2.bg, location: 0), .init(color: V2.bg.opacity(0.92), location: 0.55),
+                                   .init(color: V2.bg.opacity(0), location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: topInset + 8 * u)
+                .opacity(scrolled ? 1 : 0)
+                .allowsHitTesting(false)
         }
         // Stepping to another card starts its page fresh, at the top.
         .id(productId)
@@ -912,6 +933,12 @@ struct ProductDetailView: View {
             self.error = error.localizedDescription
         }
     }
+}
+
+/// The card page's scroll position (its content's top).
+private struct CardScrollTop: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
 /// ISO 8601 timestamp parsers, made once: a formatter is slow to create, and the product page,

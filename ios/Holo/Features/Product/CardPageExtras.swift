@@ -37,8 +37,6 @@ struct OtherVersionsRow: View {
                                 }
                             }
                         }
-                        .contentMargins(.trailing, 5.5 * u, for: .scrollContent)
-                        .padding(.trailing, -5.5 * u)
                         .frame(height: 51 * u)
                         .padding(.top, 5 * u)
                         .imageMaxPixel(480)
