@@ -36,6 +36,10 @@ struct HomeView: View {
     @State private var topInset: CGFloat = 59
     /// The design's unit, 1% of the page width.
     @State private var unit: CGFloat = 4.02
+    /// Goes up on each reload (pull to refresh, the app coming back): Summary's pieces play
+    /// their arrival again.
+    @State private var play = 0
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -57,6 +61,10 @@ struct HomeView: View {
                 }
             }
             .environment(\.v2u, unit)
+            .environment(\.v2Play, play)
+            .onChange(of: scenePhase) { old, new in
+                if old == .background, new == .active { play += 1 }
+            }
             // No scroll bar beside the placeholder while loading.
             .scrollIndicators(store.status == .ready ? .automatic : .hidden)
             // A tap on this tab (from anywhere) closes pushed pages and scrolls back to the top.
@@ -264,6 +272,7 @@ struct HomeView: View {
         if !reduceMotion { withAnimation(.spring(response: 0.45, dampingFraction: 0.7)) { refreshing = true } }
         await refresh()
         withAnimation(reduceMotion ? nil : Animation.spring(response: 0.4, dampingFraction: 0.55)) { refreshing = false }
+        play += 1
     }
 
     /// Pull to refresh: reload, then say what moved (the figures count to their new values).
