@@ -4,7 +4,7 @@ import UIKit
 
 /// The card page's hero card in real 3D (the owner's "feel like a video game", Dec 2026): the card
 /// with thickness, its picture on the front with a holo foil and glare that move as it turns, a
-/// Corodex back, floating over a glowing stand with embers drifting up. Drag sideways to spin it
+/// Corodex back, floating in the hero's light with a few faint embers drifting up. Drag sideways to spin it
 /// (it coasts and settles face up or face down), tap to flip it (a burst of sparks). It spins in
 /// when the page opens. Drawn by SceneKit, which stops while a sheet covers the page, when the
 /// page is gone, and moves nothing with Reduce Motion.
@@ -110,8 +110,8 @@ struct Card3DView: UIViewRepresentable {
             camera.zFar = 100
             let cam = SCNNode()
             cam.camera = camera
-            cam.position = SCNVector3(0, 0.9, 9.4)
-            cam.look(at: SCNVector3(0, -0.35, 0))
+            cam.position = SCNVector3(0, 0.3, 8)
+            cam.look(at: SCNVector3(0, 0, 0))
             scene.rootNode.addChildNode(cam)
 
             let ambient = SCNNode()
@@ -132,7 +132,7 @@ struct Card3DView: UIViewRepresentable {
             standLight.light?.intensity = 900
             standLight.light?.attenuationEndDistance = 12
             standLight.position = SCNVector3(0, Float(-h / 2 - 0.4), 1.2)
-            scene.rootNode.addChildNode(standLight)
+            // (No stand or stand light: removed, the owner's call.)
 
             // The card: a gold-edged body, the picture in front, the Corodex back behind.
             scene.rootNode.addChildNode(floatNode)
@@ -163,7 +163,7 @@ struct Card3DView: UIViewRepresentable {
 
             // The stand: a dark disc, a glowing rim, a pool of light and a soft beam behind.
             stand.position = SCNVector3(0, Float(-h / 2 - 0.55), 0)
-            scene.rootNode.addChildNode(stand)
+            // The stand, its rim and its glows were removed (the owner's call): the card floats on the hero's light.
             let disc = SCNCylinder(radius: 1.6, height: 0.16)
             let metal = SCNMaterial()
             metal.lightingModel = .physicallyBased
@@ -218,7 +218,7 @@ struct Card3DView: UIViewRepresentable {
                 embers.map { scene.removeParticleSystem($0) }
                 let e = Self.emberSystem(color)
                 e.emitterShape = SCNBox(width: 4.4, height: 0.1, length: 2.4, chamferRadius: 0)
-                let at = SCNMatrix4MakeTranslation(0, Float(-h / 2 - 0.5), 0)
+                let at = SCNMatrix4MakeTranslation(0, Float(-h / 2), 0)
                 scene.addParticleSystem(e, transform: at)
                 embers = e
             }

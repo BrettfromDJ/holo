@@ -319,7 +319,7 @@ struct ProductDetailView: View {
         return VStack(alignment: .leading, spacing: 0) {
             piece
                 .frame(maxWidth: .infinity)
-                .frame(height: is3D ? 112 * u : 97 * u)
+                .frame(height: is3D ? 104 * u : 97 * u)
                 .overlay { if extra == nil { pager } }
                 // Only the card rises in (each time the arrows step to another): the light stays put.
                 .modifier(Entrance())
@@ -410,13 +410,13 @@ struct ProductDetailView: View {
                     .shadow(color: shadow, radius: 1.5 * u, y: 3 * u)
                     .onTapGesture { viewingArt = true }
             } else if product?.isSealed == false, product?.imageURL != nil {
-                // The card in real 3D on its glowing stand: drag to spin, tap to flip.
+                // The card in real 3D: drag to spin, tap to flip.
                 Card3DView(product: artProduct, glow: heroGlow, isCard: true, foil: product?.isFoil == true || (product?.rarity ?? "").localizedCaseInsensitiveContains("holo"))
-                    .frame(height: 118 * u)
-                    // The stand's glow and the embers fade out at the top and bottom (never a hard edge).
+                    .frame(height: 106 * u)
+                    // The embers fade out at the top and bottom (never a hard edge).
                     .mask {
-                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.07),
-                                               .init(color: .black, location: 0.84), .init(color: .clear, location: 1)],
+                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.04),
+                                               .init(color: .black, location: 0.95), .init(color: .clear, location: 1)],
                                        startPoint: .top, endPoint: .bottom)
                     }
                     .padding(.horizontal, -5.5 * u)
