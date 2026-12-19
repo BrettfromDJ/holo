@@ -519,19 +519,16 @@ struct CardPosition: View {
                 CardMetricTile(style: .purple, label: "Total paid", value: Format.money(cost)) {
                     Text(lots == 1 ? "1 open lot" : "\(lots) open lots")
                 }
-                CardMetricTile(style: .cyan, label: "Average cost", value: Format.money(qty > 0 ? cost / qty : nil)) {
-                    HStack(spacing: 0) {
-                        ForEach(Array(owned.enumerated()), id: \.element.id) { i, h in
-                            if i > 0 { Text(" · ") }
-                            Button { open(h) } label: {
-                                Text("\(Self.count(h.quantity)) × \(label(h))").contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("copy-row")
-                            .accessibilityLabel("\(Self.count(h.quantity)) \(label(h)), open your copy")
-                        }
+                // The whole tile opens Your copy (several copies: pick one), a big tap target.
+                Button { more() } label: {
+                    CardMetricTile(style: .cyan, label: "Average cost", value: Format.money(qty > 0 ? cost / qty : nil)) {
+                        Text(owned.map { "\(Self.count($0.quantity)) × \(label($0))" }.joined(separator: " · "))
                     }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(V2Press())
+                .accessibilityIdentifier("copy-row")
+                .accessibilityLabel(owned.count == 1 ? "\(Self.count(owned[0].quantity)) \(label(owned[0])), open your copy" : "Your copies")
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 6 * u)
