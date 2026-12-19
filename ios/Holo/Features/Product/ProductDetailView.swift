@@ -296,6 +296,17 @@ struct ProductDetailView: View {
         [product?.name, headline.map { Format.money($0) }].compactMap { $0 }.joined(separator: " · ")
     }
 
+    /// A single with a picture stands in 3D (slabs and sealed stay flat).
+    private var is3D: Bool { heroSlab == nil && product?.isSealed == false && product?.imageURL != nil }
+
+    /// The 3D stand's light: the hero's own colour.
+    private var heroGlow: Color {
+        guard let hue else { return Color(hex: 0x6F86FF) }
+        var x = hue.truncatingRemainder(dividingBy: 360)
+        if x < 0 { x += 360 }
+        return Color(hue: (x + 12).truncatingRemainder(dividingBy: 360) / 360, saturation: 0.85, brightness: 1)
+    }
+
     /// "Base Set · #004/102" at the top centre, where a page title would go.
     private var navTitle: String {
         [product?.setName.map { OtherVersionsRow.shortSet($0) ?? $0 }, product?.number.map { "#\($0)" }].compactMap { $0 }.joined(separator: " · ")
@@ -308,7 +319,7 @@ struct ProductDetailView: View {
         return VStack(alignment: .leading, spacing: 0) {
             piece
                 .frame(maxWidth: .infinity)
-                .frame(height: 97 * u)
+                .frame(height: is3D ? 112 * u : 97 * u)
                 .overlay { if extra == nil { pager } }
                 // Only the card rises in (each time the arrows step to another): the light stays put.
                 .modifier(Entrance())
@@ -399,12 +410,10 @@ struct ProductDetailView: View {
                     .shadow(color: shadow, radius: 1.5 * u, y: 3 * u)
                     .onTapGesture { viewingArt = true }
             } else if product?.isSealed == false, product?.imageURL != nil {
-                // Upright and bare, rounded like a real card.
-                ProductImage(product: artProduct, cornerRadius: 3.1 * u, large: true)
-                    .frame(width: 62 * u, height: 62 * u * 900 / 650)
-                    .clipShape(RoundedRectangle(cornerRadius: 3.1 * u, style: .continuous))
-                    .shadow(color: shadow, radius: 1.5 * u, y: 3 * u)
-                    .onTapGesture { viewingArt = true }
+                // The card in real 3D on its glowing stand: drag to spin, tap to flip.
+                Card3DView(product: artProduct, glow: heroGlow, isCard: true, foil: product?.isFoil == true || (product?.rarity ?? "").localizedCaseInsensitiveContains("holo"))
+                    .frame(height: 118 * u)
+                    .padding(.horizontal, -5.5 * u)
             } else {
                 ProductImage(product: artProduct, cornerRadius: 2 * u, large: true)
                     .frame(width: 76 * u, height: 76 * u)
