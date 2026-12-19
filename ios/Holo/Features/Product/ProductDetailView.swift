@@ -573,7 +573,7 @@ struct ProductDetailView: View {
                     Text("\(source) · \(kind)").inter(3.4, track: -0.02).foregroundStyle(Color(hex: 0xC1C1CB)).lineLimit(1)
                     Group {
                         if let market = headline {
-                            V2Counter(value: market, delay: 0.1) { CardStudio.price($0, centsFont: .inter(7 * u, .bold)) }
+                            V2Counter(value: market, delay: 0.1) { CardStudio.price($0, centsFont: .inter(7 * u, .bold), centsTracking: -0.01 * 7 * u) }
                         } else {
                             Text("No price")
                         }
@@ -582,6 +582,8 @@ struct ProductDetailView: View {
                     .monospacedDigit()
                     .foregroundStyle(.white)
                     .lineLimit(1).minimumScaleFactor(0.45)
+                    // Room for the last digit: tight spacing makes the text measure narrower than it draws.
+                    .padding(.trailing, u)
                 }
                 // Tap the price: where it comes from, and what eBay's recent sales say.
                 .contentShape(Rectangle())

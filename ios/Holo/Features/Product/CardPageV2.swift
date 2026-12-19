@@ -195,10 +195,12 @@ enum CardStudio {
     static let cents = Color.white.opacity(0.5)
 
     /// "$1,000" white with ".69" smaller and faded (`centsFont`, when given, sets their size).
-    static func price(_ value: Double, centsFont: Font? = nil) -> Text {
+    /// `centsTracking` is the cents' own letter spacing: the big figure's tight spacing, in
+    /// points, squeezed the small cents into each other and cut off the last digit.
+    static func price(_ value: Double, centsFont: Font? = nil, centsTracking: CGFloat = 0) -> Text {
         let s = Format.money(value)
         guard let dot = s.lastIndex(of: ".") else { return Text(s) }
-        var tail = Text(String(s[dot...])).foregroundColor(cents)
+        var tail = Text(String(s[dot...])).foregroundColor(cents).tracking(centsTracking)
         if let centsFont { tail = tail.font(centsFont) }
         return Text(String(s[..<dot])) + tail
     }
@@ -491,7 +493,7 @@ struct CardPosition: View {
             }
             .padding(.bottom, -4 * u)
             // The total, counting up, with periwinkle cents.
-            V2Counter(value: value, delay: 0.1) { CardStudio.price($0, centsFont: .inter(5.4 * u, .bold)) }
+            V2Counter(value: value, delay: 0.1) { CardStudio.price($0, centsFont: .inter(5.4 * u, .bold), centsTracking: -0.01 * 5.4 * u) }
                 .inter(9, .bold, track: -0.08)
                 .monospacedDigit()
                 .foregroundStyle(.white)
