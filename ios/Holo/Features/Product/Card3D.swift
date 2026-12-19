@@ -100,13 +100,18 @@ struct Card3DView: UIViewRepresentable {
         func stop() {
             loadTask?.cancel()
             view?.isPlaying = false
+            scene.isPaused = true
             NotificationCenter.default.removeObserver(self)
         }
 
         /// Plays only while the page is on screen and nothing covers it.
         @objc func refresh() {
             guard let view else { return }
-            view.isPlaying = view.window != nil && !SheetCover.shared.isOpen
+            let run = view.window != nil && !SheetCover.shared.isOpen
+            view.isPlaying = run
+            // Also freeze the scene itself (the float, sway and embers), so nothing under a
+            // sheet keeps stepping and asking for frames.
+            scene.isPaused = !run
         }
 
         private func build() {
