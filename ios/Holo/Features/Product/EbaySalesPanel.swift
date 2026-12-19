@@ -441,6 +441,7 @@ extension EbaySalesPanel {
 
     private func smallPill(_ title: String) -> some View {
         Text("\(title)\u{00A0}↗").inter(3.55, .bold).foregroundStyle(.white)
+            .lineLimit(1).fixedSize()
             .padding(.horizontal, 4 * u).padding(.vertical, 3 * u)
             .frame(minHeight: 44)
             .background(Capsule().fill(Color(hex: 0x222228)))

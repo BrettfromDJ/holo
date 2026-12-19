@@ -56,7 +56,8 @@ final class PerformanceTests: XCTestCase {
         owned.tap()
         let row = app.buttons["copy-row"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
-        row.tap()
+        // A coordinate tap: the copy sits inside a tile, where XCUITest's scroll-to-visible fails.
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let whatIf = app.buttons["What if I sell?"].firstMatch
         XCTAssertTrue(whatIf.waitForExistence(timeout: 5))
         measure(metrics: [XCTClockMetric()], options: options()) {
@@ -80,7 +81,8 @@ final class PerformanceTests: XCTestCase {
         owned.tap()
         let row = app.buttons["copy-row"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
-        row.tap()
+        // A coordinate tap: the copy sits inside a tile, where XCUITest's scroll-to-visible fails.
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 5))
         sleep(2)
         measure(metrics: [XCTCPUMetric(application: app)], options: options(3)) { sleep(3) }
