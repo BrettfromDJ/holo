@@ -135,16 +135,16 @@ struct ProductDetailView: View {
             .padding(.horizontal, 5.5 * u)
             .padding(.bottom, 10 * u)
             .background(alignment: .top) {
+                // Watched straight from the frame (a preference out of the scroll view never
+                // arrived, so the backdrop never showed).
                 GeometryReader { g in
-                    Color.clear.preference(key: CardScrollTop.self, value: g.frame(in: .named("cardScroll")).minY)
+                    Color.clear.onChange(of: g.frame(in: .named("cardScroll")).minY < -45 * unit) { _, past in
+                        if past != scrolled { withAnimation(.easeOut(duration: 0.2)) { scrolled = past } }
+                    }
                 }
             }
         }
         .coordinateSpace(name: "cardScroll")
-        .onPreferenceChange(CardScrollTop.self) { y in
-            let past = y < -45 * unit
-            if past != scrolled { withAnimation(.easeOut(duration: 0.2)) { scrolled = past } }
-        }
         // Behind the bar once scrolled: the page's dark, fading out downwards (no hard edge).
         .overlay(alignment: .top) {
             // Solid right through the bar's title, then a short fade. It ignores the safe area
@@ -939,10 +939,6 @@ struct ProductDetailView: View {
 }
 
 /// The card page's scroll position (its content's top).
-private struct CardScrollTop: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
 
 /// ISO 8601 timestamp parsers, made once: a formatter is slow to create, and the product page,
 /// its panels and Explore parse timestamps on every redraw.
