@@ -147,12 +147,15 @@ struct ProductDetailView: View {
         }
         // Behind the bar once scrolled: the page's dark, fading out downwards (no hard edge).
         .overlay(alignment: .top) {
-            LinearGradient(stops: [.init(color: V2.bg, location: 0), .init(color: V2.bg.opacity(0.92), location: 0.55),
+            // Solid right through the bar's title, then a short fade. It ignores the safe area
+            // itself, or it starts below the bar and the text shows through behind the title.
+            LinearGradient(stops: [.init(color: V2.bg, location: 0), .init(color: V2.bg, location: 0.72),
                                    .init(color: V2.bg.opacity(0), location: 1)],
                            startPoint: .top, endPoint: .bottom)
-                .frame(height: topInset + 8 * u)
+                .frame(height: topInset + 12 * u)
                 .opacity(scrolled ? 1 : 0)
                 .allowsHitTesting(false)
+                .ignoresSafeArea(edges: .top)
         }
         // Stepping to another card starts its page fresh, at the top.
         .id(productId)
