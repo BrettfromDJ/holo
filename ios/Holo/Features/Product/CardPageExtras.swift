@@ -23,24 +23,26 @@ struct OtherVersionsRow: View {
             if versions.isEmpty {
                 Color.clear.frame(height: 0)
             } else {
-                CardBlock {
-                    VStack(alignment: .leading, spacing: 0) {
-                        CardHeading(title: "Similar cards")
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            LazyHStack(alignment: .top, spacing: 3 * u) {
-                                ForEach(versions) { hit in
-                                    CardLink(productId: hit.product.id, product: hit.product) {
-                                        similar(hit)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .simultaneousGesture(TapGesture().onEnded { store.seed(hit) })
+                VStack(alignment: .leading, spacing: 0) {
+                    CardBreakTitle(title: "Similar cards")
+                    // Runs off the right edge, like the design.
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(alignment: .top, spacing: 3 * u) {
+                            ForEach(versions) { hit in
+                                CardLink(productId: hit.product.id, product: hit.product) {
+                                    similar(hit)
                                 }
+                                .buttonStyle(.plain)
+                                .simultaneousGesture(TapGesture().onEnded { store.seed(hit) })
                             }
                         }
-                        .frame(height: 51 * u)
-                        .padding(.top, 5 * u)
-                        .imageMaxPixel(480)
+                        .padding(.trailing, 5.5 * u)
                     }
+                    .frame(height: 51 * u)
+                    .padding(.top, u)
+                    .padding(.trailing, -5.5 * u)
+                    .padding(.bottom, 7 * u)
+                    .imageMaxPixel(480)
                 }
             }
         }

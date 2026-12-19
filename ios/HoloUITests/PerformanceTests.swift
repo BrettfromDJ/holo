@@ -33,7 +33,8 @@ final class PerformanceTests: XCTestCase {
         XCTAssertTrue(tile.waitForExistence(timeout: 10))
         measure(metrics: [XCTClockMetric()], options: options()) {
             tile.tap()
-            let row = app.buttons["copy-row"].firstMatch
+            // The card page is up once its tabs are (your copies sit under My cards).
+            let row = app.buttons["card-tab-owned"].firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 5))
             app.navigationBars.buttons.element(boundBy: 0).tap()
             XCTAssertTrue(tile.waitForExistence(timeout: 5))
@@ -50,6 +51,9 @@ final class PerformanceTests: XCTestCase {
         let tile = app.buttons["holding-tile"].firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 10))
         tile.tap()
+        let owned = app.buttons["card-tab-owned"].firstMatch
+        XCTAssertTrue(owned.waitForExistence(timeout: 5))
+        owned.tap()
         let row = app.buttons["copy-row"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
@@ -71,6 +75,9 @@ final class PerformanceTests: XCTestCase {
         let tile = app.buttons["holding-tile"].firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 10))
         tile.tap()
+        let owned = app.buttons["card-tab-owned"].firstMatch
+        XCTAssertTrue(owned.waitForExistence(timeout: 5))
+        owned.tap()
         let row = app.buttons["copy-row"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()

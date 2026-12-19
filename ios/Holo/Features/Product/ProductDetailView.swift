@@ -60,11 +60,13 @@ struct ProductDetailView: View {
     /// The hero's light, from the card's own colours (shown once worked out).
     @State private var hue: Double?
     @State private var hueKnown = false
-    /// The 3D card is set up once the page has slid in, and replaces the flat picture when drawn.
-    @State private var mount3D = false
     /// Scrolled past the hero: a dark backdrop fades in behind the bar so text never runs under it.
     @State private var scrolled = false
-    @State private var card3DReady = false
+    /// Market, My cards or eBay sales.
+    @State private var tab = CardTab.launch
+    /// The tabs have reached the bar: a copy stays pinned under it.
+    @State private var pinned = false
+    @State private var pageHeight: CGFloat = 800
 
     private var product: Product? { store.products[productId] }
     private var owned: [HoldingView] { store.holdings(for: productId) }
@@ -101,61 +103,60 @@ struct ProductDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 hero
-                quote
-                if let extra { extra.padding(.top, 5 * u) }
-                // A card you own opens here straight away: how yours are doing comes first.
-                if !owned.isEmpty {
-                    CardPosition(product: product, owned: owned) { managing = $0 }
-                }
-                CardPriceHistory(productId: productId, printing: printing, owned: owned)
-                // Catalog cards, and demo ones (sample sales made on the phone).
-                if EbaySalesCache.supports(productId) {
-                    // eBay sold comps are Pro (each lookup is a paid call).
-                    if Pro.shared.unlocked {
-                        CardBlock {
-                            EbaySalesPanel(productId: productId, printing: printing, grade: owned.first(where: { $0.identity.isGraded })?.identity.gradeLabel, v2: true)
+                VStack(alignment: .leading, spacing: 0) {
+                    quote
+                    if let extra { extra.padding(.top, 5 * u) }
+                    CardTabs(tab: $tab, owned: Int(ownedCount))
+                        .opacity(pinned ? 0 : 1)
+                        .background {
+                            // Watched straight from the frame: past the hero the backdrop shows,
+                            // and once the tabs reach the bar a copy pins under it.
+                            GeometryReader { g in
+                                let y = g.frame(in: .named("cardScroll")).minY
+                                Color.clear
+                                    .onChange(of: y < topInset + 0.5 * u) { _, on in if on != pinned { pinned = on } }
+                            }
                         }
-                        // Its grade menu opens over what follows.
-                        .zIndex(2)
-                    } else {
-                        EbayLockedPanel().padding(.top, 4 * u)
+                        .padding(.top, 6.4 * u)
+                        .padding(.bottom, 6 * u)
+                    // Tall enough that switching tabs never moves the page under your thumb.
+                    VStack(alignment: .leading, spacing: 0) {
+                        switch tab {
+                        case .market: marketPanel
+                        case .owned: ownedPanel
+                        case .sales: salesPanel
+                        }
+                        // The same card in other sets, printings, promos and languages.
+                        if let product, !product.isSealed {
+                            OtherVersionsRow(product: product, v2: true)
+                        }
+                        if let error { Text(error).inter(3.4).foregroundStyle(CardStudio.red).padding(.top, 5 * u) }
                     }
+                    .frame(minHeight: max(pageHeight - topInset - 16 * u, 0), alignment: .top)
                 }
-                if !owned.isEmpty {
-                    slabTools
-                    history
-                    notes
-                }
-                // The same card in other sets, printings, promos and languages.
-                if let product, !product.isSealed {
-                    OtherVersionsRow(product: product, v2: true)
-                }
-                if let error { Text(error).inter(3.4).foregroundStyle(V2.down).padding(.top, 5 * u) }
-            }
-            .padding(.horizontal, 5.5 * u)
-            .padding(.bottom, 10 * u)
-            .background(alignment: .top) {
-                // Watched straight from the frame (a preference out of the scroll view never
-                // arrived, so the backdrop never showed).
-                GeometryReader { g in
-                    Color.clear.onChange(of: g.frame(in: .named("cardScroll")).minY < -45 * unit) { _, past in
-                        if past != scrolled { withAnimation(.easeOut(duration: 0.2)) { scrolled = past } }
-                    }
-                }
+                .padding(.horizontal, 5.5 * u)
+                .padding(.bottom, 10 * u)
             }
         }
         .coordinateSpace(name: "cardScroll")
-        // Behind the bar once scrolled: the page's dark, fading out downwards (no hard edge).
+        // Behind the bar once scrolled: the page's dark, solid through the title, then a short
+        // fade; once the tabs reach the bar, they pin under it on the same dark.
         .overlay(alignment: .top) {
-            // Solid right through the bar's title, then a short fade. It ignores the safe area
-            // itself, or it starts below the bar and the text shows through behind the title.
-            LinearGradient(stops: [.init(color: V2.bg, location: 0), .init(color: V2.bg, location: 0.72),
-                                   .init(color: V2.bg.opacity(0), location: 1)],
-                           startPoint: .top, endPoint: .bottom)
-                .frame(height: topInset + 12 * u)
-                .opacity(scrolled ? 1 : 0)
-                .allowsHitTesting(false)
-                .ignoresSafeArea(edges: .top)
+            VStack(spacing: 0) {
+                V2.bg.frame(height: topInset)
+                if pinned {
+                    CardTabs(tab: $tab, owned: Int(ownedCount))
+                        .padding(.horizontal, 5.5 * u)
+                        .padding(.top, 0.5 * u)
+                        .background(V2.bg)
+                }
+                LinearGradient(colors: [V2.bg, V2.bg.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 6 * u)
+                    .allowsHitTesting(false)
+            }
+            .opacity(scrolled || pinned ? 1 : 0)
+            .allowsHitTesting(pinned)
+            .ignoresSafeArea(edges: .top)
         }
         // Stepping to another card starts its page fresh, at the top.
         .id(productId)
@@ -164,9 +165,10 @@ struct ProductDetailView: View {
         .background {
             GeometryReader { g in
                 Color.clear
-                    .onAppear { topInset = g.safeAreaInsets.top; unit = V2.unit(g.size.width) }
+                    .onAppear { topInset = g.safeAreaInsets.top; unit = V2.unit(g.size.width); pageHeight = g.size.height }
                     .onChange(of: g.safeAreaInsets.top) { _, v in topInset = v }
                     .onChange(of: g.size.width) { _, w in unit = V2.unit(w) }
+                    .onChange(of: g.size.height) { _, h in pageHeight = h }
             }
         }
         .environment(\.v2u, unit)
@@ -184,11 +186,22 @@ struct ProductDetailView: View {
         // What it is and its rarity sit at the top center, where a page title would go. Whether
         // you own it is the lime "Owned" tag under the set line.
         .toolbar {
+            // "Base Set  #004/102" between back and ⋯; the set name opens its page.
             ToolbarItem(placement: .principal) {
-                Text(navTitle)
-                    .font(.inter(4 * unit, .bold)).tracking(-0.035 * 4 * unit)
+                Button { if let cardSet { Haptics.tap(); openSet = cardSet } } label: {
+                    HStack(spacing: 2.5 * unit) {
+                        if let set = product?.setName { Text(OtherVersionsRow.shortSet(set) ?? set).fontWeight(.bold) }
+                        if let number = product?.number { Text("#\(Self.paddedNumber(number))").opacity(0.78) }
+                    }
+                    .font(.inter(3.9 * unit)).tracking(-0.035 * 3.9 * unit)
                     .foregroundStyle(.white)
                     .lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(cardSet == nil)
+                .accessibilityLabel(navTitle + (cardSet == nil ? "" : ". Open the set"))
             }
             // Everything you can do with this card, in one ⋯ menu (share included). In a sheet it
             // sits on the left, apart from Done on the right (not one combined pill).
@@ -251,13 +264,6 @@ struct ProductDetailView: View {
             guard !Task.isCancelled else { return }
             hue = found
             withAnimation(.easeOut(duration: 0.45)) { hueKnown = true }
-        }
-        .task(id: productId) {
-            mount3D = false
-            card3DReady = false
-            try? await Task.sleep(nanoseconds: 380_000_000)
-            guard !Task.isCancelled else { return }
-            mount3D = true
         }
         .task(id: productId) {
             if chosenPrinting == nil { chosenPrinting = store.takeOpenPrinting(productId) }
@@ -330,40 +336,51 @@ struct ProductDetailView: View {
         [product?.name, headline.map { Format.money($0) }].compactMap { $0 }.joined(separator: " · ")
     }
 
-    /// A single with a picture stands in 3D (slabs and sealed stay flat).
-    private var is3D: Bool { heroSlab == nil && product?.isSealed == false && product?.imageURL != nil }
-
-    /// The 3D stand's light: the hero's own colour.
-    private var heroGlow: Color {
-        guard let hue else { return Color(hex: 0x6F86FF) }
-        var x = hue.truncatingRemainder(dividingBy: 360)
-        if x < 0 { x += 360 }
-        return Color(hue: (x + 12).truncatingRemainder(dividingBy: 360) / 360, saturation: 0.85, brightness: 1)
-    }
-
-    /// "Base Set · #004/102" at the top centre, where a page title would go.
+    /// "Base Set · #004/102" (for VoiceOver and sharing).
     private var navTitle: String {
-        [product?.setName.map { OtherVersionsRow.shortSet($0) ?? $0 }, product?.number.map { "#\($0)" }].compactMap { $0 }.joined(separator: " · ")
+        [product?.setName.map { OtherVersionsRow.shortSet($0) ?? $0 }, product?.number.map { "#\(Self.paddedNumber($0))" }].compactMap { $0 }.joined(separator: " · ")
     }
 
-    /// The hero: the card upright on a light made from its own colours, then its name, whether
-    /// you own it, and set · rarity · printing. Runs up under the status bar.
+    /// A collector number padded to its set's width: "4/102" reads "004/102".
+    static func paddedNumber(_ n: String) -> String {
+        let parts = n.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count == 2, let total = Int(parts[1]), let num = Int(parts[0]), parts[0].allSatisfy(\.isNumber) else { return n }
+        let width = String(total).count
+        return String(repeating: "0", count: max(0, width - String(num).count)) + String(num) + "/" + parts[1]
+    }
+
+    /// How many copies you own.
+    private var ownedCount: Double { owned.reduce(0) { $0 + $1.quantity } }
+
+    /// The hero (the owner's Card Studio design): the name centred under the bar, the rarity and
+    /// finish line, then the card upright at 62% of the width, all on a light made from the
+    /// card's own colours with the electric blue high on the right. Runs up under the status bar.
     private var hero: some View {
         let u = unit
-        return VStack(alignment: .leading, spacing: 0) {
+        return VStack(spacing: 0) {
+            nameBlock
+                .padding(.horizontal, 5.5 * u)
             piece
                 .frame(maxWidth: .infinity)
-                .frame(height: is3D ? 104 * u : 97 * u)
-                .overlay { if extra == nil { pager } }
+                .overlay { if extra == nil { pager.padding(.horizontal, 3 * u) } }
                 // Only the card rises in (each time the arrows step to another): the light stays put.
                 .modifier(Entrance())
-            nameBlock
+                .padding(.top, 5.5 * u)
+            printingChips
         }
         .padding(.top, topInset)
+        .padding(.bottom, 9 * u)
+        .frame(maxWidth: .infinity)
         .background {
-            CardHeroBackground(hue: hue)
-                .opacity(hueKnown ? 1 : 0)
-                .padding(.horizontal, -5.5 * u)
+            CardHeroBackground(hue: hue, glow: hueKnown)
+                .overlay {
+                    // Once the name starts under the bar, the bar's dark backdrop fades in.
+                    GeometryReader { g in
+                        Color.clear.onChange(of: g.frame(in: .named("cardScroll")).minY < -2 * unit) { _, on in
+                            if on != scrolled { withAnimation(.easeOut(duration: 0.2)) { scrolled = on } }
+                        }
+                    }
+                }
         }
     }
 
@@ -433,7 +450,6 @@ struct ProductDetailView: View {
 
     @ViewBuilder private var pieceArt: some View {
         let u = unit
-        let shadow = Color(hex: 0x190203).opacity(0x85 / 255.0)
         Group {
             if product == nil {
                 // Still loading the card's details: hold its space empty, no stand-in picture.
@@ -441,42 +457,32 @@ struct ProductDetailView: View {
             } else if let slab = heroSlab {
                 HoldingArt(product: artProduct, identity: slab.identity)
                     .frame(width: 56 * u, height: 90 * u)
-                    .shadow(color: shadow, radius: 1.5 * u, y: 3 * u)
+                    .shadow(color: Color(hex: 0x330800).opacity(0x57 / 255.0), radius: 2.5 * u, y: 3 * u)
                     .onTapGesture { viewingArt = true }
-            } else if product?.isSealed == false, product?.imageURL != nil {
-                // The card in real 3D: drag to spin, tap to flip. The flat picture shows at once, in
-                // the same place and size; the 3D card is set up after the page has slid in and
-                // takes over only once it's drawn, so opening the page never waits on it.
-                ZStack {
-                    if !card3DReady {
-                        ProductImage(product: artProduct, cornerRadius: 3.3 * u, large: true)
-                            .frame(width: 68.6 * u, height: 95 * u)
-                            .clipShape(RoundedRectangle(cornerRadius: 3.3 * u, style: .continuous))
-                            .onTapGesture { viewingArt = true }
+            } else if product?.isSealed == false {
+                // The card upright and whole at 62% of the width: never tilted, cropped or framed.
+                ProductImage(product: artProduct, cornerRadius: 3.1 * u, large: true)
+                    .frame(width: 62 * u, height: 62 * u * 900 / 650)
+                    .background(alignment: .bottom) {
+                        // A soft dark pool under the card.
+                        Ellipse().fill(Color(hex: 0x240600)).frame(width: 40 * u, height: 8 * u)
+                            .blur(radius: 3 * u).offset(y: 2 * u)
                     }
-                    if mount3D {
-                        Card3DView(product: artProduct, glow: heroGlow, isCard: true,
-                                   foil: product?.isFoil == true || (product?.rarity ?? "").localizedCaseInsensitiveContains("holo"),
-                                   onReady: { card3DReady = true })
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: 106 * u)
-                    // The embers fade out at the top and bottom (never a hard edge).
-                    .mask {
-                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.04),
-                                               .init(color: .black, location: 0.95), .init(color: .clear, location: 1)],
-                                       startPoint: .top, endPoint: .bottom)
-                    }
-                    .padding(.horizontal, -5.5 * u)
+                    .shadow(color: Color(hex: 0x330800).opacity(0x57 / 255.0), radius: 2.5 * u, y: 3 * u)
+                    .shadow(color: Color(hex: 0x2F0000).opacity(0x35 / 255.0), radius: 0.75 * u, y: u)
+                    .onTapGesture { viewingArt = true }
             } else {
+                // Sealed at its own shape, as big as fits.
                 ProductImage(product: artProduct, cornerRadius: 2 * u, large: true)
-                    .frame(width: 76 * u, height: 76 * u)
-                    .shadow(color: shadow, radius: 1.5 * u, y: 3 * u)
+                    .frame(maxWidth: 74 * u, maxHeight: 84 * u)
+                    .shadow(color: Color(hex: 0x330800).opacity(0x57 / 255.0), radius: 2.5 * u, y: 3 * u)
                     .onTapGesture { if product?.imageURL != nil { viewingArt = true } }
             }
         }
         .zoomSource(id: "art", in: artZoom)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(product.map { "\($0.name), picture" } ?? "Picture")
+        .accessibilityAddTraits(.isImage)
         .accessibilityAction(named: "View full screen") { viewingArt = true }
         // The big art is decoded at full size: the page it was opened from may ask for small
         // thumbnails (Overview, Collection and Explore do, for smooth scrolling).
@@ -495,169 +501,182 @@ struct ProductDetailView: View {
         return short.isEmpty ? name : short
     }
 
-    /// The name with "Owned ×2", then set · rarity · printing (the set opens its page), who drew
-    /// it, and the printings to switch between.
+    /// The name centred, then "✦ Holo Rare · Holofoil".
     private var nameBlock: some View {
         let u = unit
-        let owns = owned.reduce(0) { $0 + $1.quantity }
-        let pulled = product.map { store.isPulled(productId: $0.id) } ?? false
-        let meta = [product?.setName, product?.rarity, printing].compactMap { $0 }.filter { !$0.isEmpty }
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: 3 * u) {
-                Text(shownName)
-                    .inter(8.7, .bold, track: -0.066)
-                    .foregroundStyle(.white)
-                    .lineLimit(2).minimumScaleFactor(0.7)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if owns > 0 {
-                    HStack(spacing: 1.6 * u) {
-                        Image(systemName: "checkmark").font(.system(size: 3 * u, weight: .bold))
-                        Text("Owned ×\(owns.rounded() == owns ? String(Int(owns)) : owns.formatted())" + (pulled ? " · Pulled" : ""))
-                    }
-                    .inter(3.35, .bold, track: -0.02)
-                    .foregroundStyle(.white)
-                    .lineLimit(1).fixedSize()
-                    .padding(.horizontal, 3 * u).padding(.vertical, 1.6 * u)
-                    .background(Capsule().fill(Color.white.opacity(0x10 / 255.0)))
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0x20 / 255.0), lineWidth: 1))
-                }
-            }
-            if !meta.isEmpty {
-                Group {
-                    if let cardSet {
-                        Button { Haptics.tap(); openSet = cardSet } label: {
-                            metaLine(meta).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("\(meta.joined(separator: ", ")). Open the set")
-                    } else {
-                        metaLine(meta)
+        let rarity = product?.rarity.flatMap { $0.isEmpty ? nil : $0 } ?? (product?.isSealed == true ? "Sealed" : nil)
+        return VStack(spacing: 0) {
+            Text(shownName)
+                .inter(11.6, .bold, track: -0.075)
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .lineLimit(2).minimumScaleFactor(0.6)
+                .lineSpacing(-1.5 * u)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 3 * u)
+                .accessibilityAddTraits(.isHeader)
+            if rarity != nil || printing != nil {
+                HStack(spacing: 2 * u) {
+                    FinishStar().frame(width: 3.4 * u, height: 3.4 * u)
+                    if let rarity { Text(rarity).fontWeight(.bold) }
+                    if let printing, !printing.isEmpty {
+                        Text((rarity == nil ? "" : "·\u{00A0}\u{00A0}") + printing).opacity(0.9)
                     }
                 }
-                .padding(.top, u)
-            }
-            // Who drew it: opens every card by the same artist.
-            if let artist = product?.artist, !artist.isEmpty {
-                Button { Haptics.tap(); openArtist = artist } label: {
-                    (Text("Illustrated by ") + Text(artist).foregroundColor(.white) + Text("\u{00A0}›"))
-                        .inter(3.25, track: -0.012)
-                        .foregroundStyle(V2.muted)
-                        .multilineTextAlignment(.leading)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+                .inter(3.5, track: -0.03)
+                .foregroundStyle(.white)
+                .lineLimit(1).minimumScaleFactor(0.7)
                 .padding(.top, 1.5 * u)
-                .accessibilityLabel("Illustrated by \(artist). Open the artist's cards")
-            }
-            // Different printings sell for different prices: switch between them.
-            if printings.count > 1 {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 2 * u) {
-                        ForEach(printings, id: \.self) { p in
-                            let on = p == printing
-                            Button { selectPrinting(p) } label: {
-                                Text(p).inter(3.3, .bold, track: -0.02)
-                                    .foregroundStyle(on ? .white : Color(hex: 0xB7B2C3))
-                                    .padding(.horizontal, 3.6 * u).padding(.vertical, 2 * u)
-                                    .background(Capsule().fill(on ? Color(hex: 0x4054FF) : Color(hex: 0x14151D)))
-                                    .contentShape(Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(on ? .isSelected : [])
-                        }
-                    }
-                }
-                .padding(.top, 4 * u)
+                .accessibilityElement(children: .combine)
             }
         }
     }
 
-    private func metaLine(_ parts: [String]) -> some View {
-        Text(parts.joined(separator: "  ·  "))
-            .inter(3.65, track: -0.02)
-            .foregroundStyle(Color(hex: 0xBAB9C4))
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
+    /// Other printings to switch between, centred under the card (only when there's more than one).
+    @ViewBuilder private var printingChips: some View {
+        let u = unit
+        if printings.count > 1 {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 2 * u) {
+                    ForEach(printings, id: \.self) { p in
+                        let on = p == printing
+                        Button { selectPrinting(p) } label: {
+                            Text(p).inter(3.3, .bold, track: -0.02)
+                                .foregroundStyle(on ? .white : Color(hex: 0xC9C9D3))
+                                .padding(.horizontal, 3.6 * u).padding(.vertical, 2 * u)
+                                .frame(minHeight: 36)
+                                .background(Capsule().fill(on ? CardStudio.picked : Color.white.opacity(0x17 / 255.0)))
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                }
+                .padding(.horizontal, 5.5 * u)
+                .frame(minWidth: 100 * u)
+            }
+            .padding(.top, 5 * u)
+        }
     }
 
-    /// The price: big with paler cents, where it's from on the right, the 24h / 7d / 30d changes,
-    /// Add more and TCGplayer, then the source and when it was updated.
+    /// The price for one card from the market source ("Market price · Ungraded"), big with
+    /// periwinkle cents, Add more beside it, then the 24h / 7d / 30d changes.
     private var quote: some View {
         let u = unit
         let sealed = product?.isSealed == true
-        let source = price == nil ? "Last stored price" : (price?.source == "pricecharting" ? "PriceCharting" : "TCGplayer market")
+        let source = price == nil ? (headline == nil ? "Market price" : "Last stored price") : (price?.source == "pricecharting" ? "PriceCharting" : "Market price")
         let kind = sealed ? "Sealed" : "Ungraded"
         let differing = owned.filter { $0.identity.isGraded || $0.isConditionEstimate }
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 3 * u) {
-                Group {
-                    if let market = headline {
-                        V2Counter(value: market, delay: 0.1) { Self.priceText($0) }
-                    } else {
-                        Text(Format.money(nil))
+            HStack(alignment: .center, spacing: 3 * u) {
+                VStack(alignment: .leading, spacing: 0.8 * u) {
+                    Text("\(source) · \(kind)").inter(3.4, track: -0.02).foregroundStyle(Color(hex: 0xC1C1CB)).lineLimit(1)
+                    Group {
+                        if let market = headline {
+                            V2Counter(value: market, delay: 0.1) { CardStudio.price($0) }
+                        } else {
+                            Text("No price")
+                        }
                     }
+                    .inter(11.7, .bold, track: -0.08)
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .lineLimit(1).minimumScaleFactor(0.45)
                 }
-                .inter(10.8, .bold, track: -0.075)
-                .monospacedDigit()
-                .foregroundStyle(.white)
-                .lineLimit(1).minimumScaleFactor(0.5)
+                // Tap the price: where it comes from, and what eBay's recent sales say.
+                .contentShape(Rectangle())
+                .onTapGesture { priceInfo = headlineInfo }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(source), \(kind): \(headline.map { Format.money($0) } ?? "no price")")
+                .accessibilityHint("Shows where the price comes from")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { priceInfo = headlineInfo }
                 Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: 0.5 * u) {
-                    Text(source)
-                    Text(kind)
+                Button { adding = true } label: {
+                    CardActionLabel(title: owned.isEmpty ? "Add" : "Add more")
                 }
-                .inter(3.25, track: -0.012)
-                .foregroundStyle(V2.muted)
-                .multilineTextAlignment(.trailing)
-                .fixedSize()
-                .padding(.top, 1.5 * u)
+                .buttonStyle(V2Press())
+                .accessibilityLabel(owned.isEmpty ? "Add to portfolio" : "Add more to portfolio")
             }
-            // Tap the price: where it comes from, and what eBay's recent sales say.
-            .contentShape(Rectangle())
-            .onTapGesture { priceInfo = headlineInfo }
-            .accessibilityAddTraits(.isButton)
             // The headline is the Near Mint (ungraded) price; copies you own that differ are listed here.
             if !differing.isEmpty {
                 Text(differing.map { "Your \($0.label ?? "copy") \($0.isConditionEstimate ? "≈ " : "")\(Format.money($0.price))" }.joined(separator: "  ·  "))
-                    .inter(3.25, track: -0.012).monospacedDigit()
-                    .foregroundStyle(V2.muted)
+                    .inter(3.3, track: -0.012).monospacedDigit()
+                    .foregroundStyle(CardStudio.muted)
                     .padding(.top, 1.5 * u)
             }
             HStack(spacing: 0) {
-                change("24h", price?.change24hPct ?? histChange(1))
+                change("24h", price?.change24hPct ?? histChange(1), pill: true)
                 Spacer(minLength: 2 * u)
-                change("7d", price?.change7dPct ?? histChange(7))
+                changeDivider
+                change("7d", price?.change7dPct ?? histChange(7), pill: false)
                 Spacer(minLength: 2 * u)
-                change("30d", price?.change30dPct ?? histChange(30))
+                changeDivider
+                change("30d", price?.change30dPct ?? histChange(30), pill: false)
             }
-            .padding(.top, 3 * u)
-            HStack(spacing: 2 * u) {
-                Button { adding = true } label: {
-                    CardButtonLabel(title: owned.isEmpty ? "Add to Portfolio" : "Add more", icon: "plus", leading: true, primary: true)
-                }
-                .buttonStyle(V2Press())
-                if let url = WorthPanel.url(product, printing: printing) {
-                    Link(destination: url) { CardButtonLabel(title: "TCGplayer", icon: "arrow.up.right") }
-                        .buttonStyle(V2Press())
-                        .accessibilityLabel("View on TCGplayer")
-                }
-            }
-            .padding(.top, 4 * u)
-            Text(sourceLine)
-                .inter(3, track: -0.01)
-                .foregroundStyle(V2.muted)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 3 * u)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 3.5 * u)
         }
-        .padding(.top, 6 * u)
+        .padding(.top, 1 * u)
     }
 
-    /// "$1,000" with ".69" paler.
-    private static func priceText(_ value: Double) -> Text {
-        let s = Format.money(value)
-        guard let dot = s.lastIndex(of: ".") else { return Text(s) }
-        return Text(String(s[..<dot])) + Text(String(s[dot...])).foregroundColor(Color(hex: 0xC3C9EA))
+    private var changeDivider: some View {
+        CardStudio.line.frame(width: 1).padding(.trailing, 4.6 * unit)
+    }
+
+    // MARK: Tabs
+
+    /// Market: the price history with its ranges and your purchases, the TCGplayer link and how
+    /// fresh the price is.
+    private var marketPanel: some View {
+        CardPriceHistory(productId: productId, printing: printing, owned: owned,
+                         tcgplayer: price?.source == "pricecharting" ? nil : WorthPanel.url(product, printing: printing),
+                         freshness: sourceLine)
+    }
+
+    /// My cards: Your position, the purchase history, slab tools and notes; or a way in when you
+    /// own none.
+    @ViewBuilder private var ownedPanel: some View {
+        let u = unit
+        if owned.isEmpty {
+            VStack(spacing: 3 * u) {
+                Image(systemName: "square.stack.3d.up")
+                    .font(.system(size: 6 * u, weight: .regular))
+                    .foregroundStyle(.white)
+                    .frame(width: 16 * u, height: 16 * u)
+                    .background(Circle().fill(Color.white.opacity(0.07)))
+                    .overlay(Circle().strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
+                Text("Not in your portfolio").inter(5.6, .bold, track: -0.05).foregroundStyle(.white)
+                Text("Add a copy to track what you paid and how it's doing.")
+                    .inter(3.55, track: -0.02).foregroundStyle(CardStudio.muted).multilineTextAlignment(.center)
+                Button { adding = true } label: { CardActionLabel(title: "Add to portfolio") }
+                    .buttonStyle(V2Press())
+                    .padding(.top, 2 * u)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6 * u)
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                CardPosition(product: product, owned: owned) { managing = $0 }
+                history
+                slabTools
+                notes
+            }
+        }
+    }
+
+    /// eBay sales: Pro (each lookup is a paid call); catalog and demo cards only.
+    @ViewBuilder private var salesPanel: some View {
+        if !EbaySalesCache.supports(productId) {
+            Text("eBay sales aren't tracked for this product.")
+                .inter(3.55).foregroundStyle(CardStudio.muted).padding(.vertical, 6 * unit)
+        } else if Pro.shared.unlocked {
+            EbaySalesPanel(productId: productId, printing: printing, grade: owned.first(where: { $0.identity.isGraded })?.identity.gradeLabel, v2: true)
+                // Its grade menu opens over what follows.
+                .zIndex(2)
+        } else {
+            EbayLockedPanel()
+        }
     }
 
     /// "TCG API · Updated 22h ago".
@@ -696,17 +715,22 @@ struct ProductDetailView: View {
         return line
     }
 
-    private func change(_ label: String, _ pct: Double?) -> some View {
+    /// "24h ↗ 0.5%" (a mint pill), "7d +0.9%", "30d 0.0%": the sign in the text as well as the colour.
+    private func change(_ label: String, _ pct: Double?, pill: Bool) -> some View {
         let ratio = pct.map { $0 / 100 }
         let tone = V2Pill.tone(ratio)
-        let color: Color = pct == nil ? V2.muted : (tone == .up ? V2.up : (tone == .down ? V2.down : Color(hex: 0xCCD0E0)))
+        let color: Color = pct == nil ? CardStudio.muted : (tone == .up ? CardStudio.mint : (tone == .down ? CardStudio.red : Color(hex: 0xDADBE1)))
         return HStack(spacing: unit) {
-            Text(label).foregroundStyle(V2.muted)
-            Text(cardPercent(ratio)).fontWeight(.bold).monospacedDigit().foregroundStyle(color)
+            Text(label).inter(3.3, track: -0.02).foregroundStyle(CardStudio.muted)
+            if pill, pct != nil {
+                CardSignPill(ratio: ratio, size: 3.6)
+            } else {
+                Text(cardPercent(ratio)).inter(3.6, .bold, track: -0.02).monospacedDigit().foregroundStyle(color)
+            }
         }
-        .inter(3.4, track: -0.02)
         .lineLimit(1)
         .fixedSize()
+        .accessibilityElement(children: .combine)
     }
 
     private func relative(_ iso: String) -> String? {
@@ -778,6 +802,10 @@ struct ProductDetailView: View {
         }
         out.append(keep)
         var more = [SheetAction(title: "View full screen", icon: "arrow.up.left.and.arrow.down.right") { viewingArt = true }]
+        if let cardSet { more.append(SheetAction(title: "Open the set", icon: "square.grid.2x2") { openSet = cardSet }) }
+        if let artist = product?.artist, !artist.isEmpty {
+            more.append(SheetAction(title: "Cards by \(artist)", icon: "paintbrush.pointed") { openArtist = artist })
+        }
         if let url = webURL { more.append(SheetAction(title: "Share", icon: "square.and.arrow.up", share: url)) }
         out.append(more)
         return out
@@ -799,9 +827,9 @@ struct ProductDetailView: View {
         let u = unit
         let slabs = owned.filter(\.identity.isGraded)
         if !slabs.isEmpty {
-            CardBlock {
+            VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
-                    CardHeading(title: slabs.count == 1 ? "Your slab" : "Your slabs")
+                    CardBreakTitle(title: slabs.count == 1 ? "Your slab" : "Your slabs")
                     ForEach(slabs) { h in
                         let cert = grading.certs[h.identity.key]
                         let bumper = Bumper.byId(grading.bumpers[h.identity.key])
@@ -867,15 +895,15 @@ struct ProductDetailView: View {
     private var history: some View {
         let u = unit
         let entries = self.entries
-        return CardBlock {
+        return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                CardHeading(title: "Purchase history").padding(.bottom, 1.5 * u)
+                CardBreakTitle(title: "Purchase history")
                 ForEach(entries, id: \.id) { t in
                     CardPurchaseRow(entry: t, product: artProduct, edited: store.wasEdited(t),
                                     onEdit: { editing = t }, onDelete: { deleting = t })
                 }
                 if entries.isEmpty {
-                    Text("No active entries.").inter(3.4).foregroundStyle(V2.muted).padding(.vertical, 3 * u)
+                    Text("No active entries.").inter(3.55).foregroundStyle(CardStudio.muted).padding(.vertical, 3 * u)
                 }
                 let hidden = store.hiddenEntries(productId: productId)
                 if !hidden.isEmpty {
@@ -913,9 +941,9 @@ struct ProductDetailView: View {
         let u = unit
         let withNotes = entries.filter { !($0.notes ?? "").isEmpty }
         if !withNotes.isEmpty {
-            CardBlock {
+            VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 4 * u) {
-                    CardHeading(title: "Notes")
+                    CardBreakTitle(title: "Notes").padding(.bottom, -4 * u)
                     ForEach(withNotes, id: \.id) { t in
                         VStack(alignment: .leading, spacing: u) {
                             Text(t.notes ?? "").inter(3.7, track: -0.02).foregroundStyle(.white)

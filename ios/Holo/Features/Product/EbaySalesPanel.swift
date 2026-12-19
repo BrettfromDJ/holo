@@ -284,71 +284,93 @@ struct EbaySalesPanel: View {
 // MARK: - The card page's look
 
 extension EbaySalesPanel {
-    /// "Recent eBay sales" in the card page's design: the heading with eBay's colours, a grade
-    /// box that opens a dark menu of every grade that has sold, median and last sale, the sales,
-    /// Show all, and See sold / For sale.
+    /// "Recent sales" in the card page's design (Card Studio): the heading with the window and
+    /// the day, a grade box that opens a dark menu of every grade (with its count, empty ones
+    /// too), purple Median sold and cyan Last sale tiles, the sales, then All N sales, Sold and
+    /// For sale. The grade picked here never changes the TCGplayer price at the top.
     var v2Body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                CardHeading(title: "Recent eBay sales")
-                Spacer(minLength: 8)
-                HStack(spacing: -0.6 * u) {
-                    Text("e").foregroundStyle(Color(hex: 0xFF424A))
-                    Text("b").foregroundStyle(Color(hex: 0x488AFF))
-                    Text("a").foregroundStyle(Color(hex: 0xFFBE00))
-                    Text("y").foregroundStyle(Color(hex: 0x98C823))
-                }
-                .font(.inter(6 * u, .bold))
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("eBay")
+            CardTitleRow(title: "Recent sales") {
+                Text(ebay.map { "30 days · \(shortDate($0.asOf))" + (productId.hasPrefix("sample:") ? " · sample" : "") } ?? "30 days")
+                    .inter(3.35, track: -0.01).foregroundStyle(CardStudio.label).lineLimit(1)
             }
-            Text(ebay.map { "Last 30 days · As of \(shortDate($0.asOf))" + (productId.hasPrefix("sample:") ? " · sample data" : "") } ?? "Last 30 days")
-                .inter(3.25, track: -0.012).foregroundStyle(V2.muted)
-                .padding(.top, u)
             switch state {
             case .loading:
-                Text("Loading sold listings…").inter(3.4).foregroundStyle(V2.muted).padding(.vertical, 6 * u)
+                v2Note("Loading sold listings…")
             case .failed:
-                Text("Couldn't load eBay sales right\u{00A0}now.").inter(3.4).foregroundStyle(V2.muted).padding(.vertical, 6 * u)
-            case .ready:
-                if let ebay { v2Content(ebay) } else {
-                    Text("No eBay sales tracked for this card\u{00A0}yet.").inter(3.4).foregroundStyle(V2.muted).padding(.vertical, 6 * u)
+                VStack(alignment: .leading, spacing: 3 * u) {
+                    v2Note("Couldn't load eBay sales right\u{00A0}now.")
+                    Button { Task { state = .loading; await load() } } label: {
+                        Text("Try again").inter(3.55, .bold).foregroundStyle(CardStudio.link).frame(minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
                 }
+            case .ready:
+                if let ebay { v2Content(ebay) } else { v2Note("No eBay sales tracked for this card\u{00A0}yet.") }
             }
         }
-        .task(id: "\(productId)|\(printing ?? "")") { await load() }
+        .task(id: "\(productId)|\(printing ?? "")") {
+            await load()
+            if ProcessInfo.processInfo.arguments.contains("-HoloGradeMenu") { picking = true }
+        }
+    }
+
+    private func v2Note(_ text: String) -> some View {
+        Text(text).inter(3.55).foregroundStyle(CardStudio.muted).padding(.vertical, 6 * u)
     }
 
     private func count(_ e: EbaySales, _ label: String) -> Int {
         label == Self.ungradedTab ? e.ungraded.count : (e.graded[label]?.count ?? 0)
     }
 
+    /// Every grade to pick from: Ungraded, then each company's ladder (PSA always, other
+    /// companies once they've sold), highest first, empty grades included.
+    static func gradeRows(_ labels: [String]) -> [String] {
+        func number(_ l: String) -> Double { Double(l.split(separator: " ").last ?? "") ?? 0 }
+        let groups = companies(labels)
+        var order = groups.map(\.company)
+        if !order.contains("PSA") { order.insert("PSA", at: 0) }
+        var rows = [ungradedTab]
+        for company in order {
+            let sold = groups.first { $0.company == company }?.grades ?? []
+            let halves: [Double] = company == "PSA"
+                ? [10, 9, 8.5, 8, 7.5, 7, 6.5, 6, 5.5, 5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1]
+                : [10, 9.5, 9, 8.5, 8, 7.5, 7, 6.5, 6, 5.5, 5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1]
+            var ladder = halves.map { "\(company) \($0.rounded() == $0 ? String(Int($0)) : String($0))" }
+            // Sold grades off the ladder (Pristine 10, Black Label…) join it in place.
+            for l in sold where !ladder.contains(l) { ladder.append(l) }
+            rows += ladder.sorted { number($0) != number($1) ? number($0) > number($1) : $0.count > $1.count }
+        }
+        return rows
+    }
+
     @ViewBuilder private func v2Content(_ e: EbaySales) -> some View {
-        let labels = self.labels
+        let rows = Self.gradeRows(labels)
         let sales = self.sales
-        let stats = tab == Self.ungradedTab ? e.ungraded : (e.graded[tab] ?? e.ungraded)
+        let stats = tab == Self.ungradedTab ? e.ungraded : e.graded[tab]
+        let n = count(e, tab)
         VStack(alignment: .leading, spacing: 0) {
-            // The open grade and its sales; a tap opens every grade that has sold.
+            // The open grade and its sales; a tap opens every grade.
             Button {
-                guard !labels.isEmpty else { return }
                 Haptics.tap()
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { picking.toggle() }
             } label: {
-                HStack(spacing: 2.3 * u) {
-                    Text(tab).inter(3.7, .bold).foregroundStyle(.white)
-                    Text(Self.salesCount(count(e, tab))).inter(3.25, track: -0.012).monospacedDigit().foregroundStyle(V2.muted)
+                HStack(spacing: 2 * u) {
+                    Text(tab).inter(3.55, .bold).foregroundStyle(.white)
                     Spacer(minLength: 0)
-                    if !labels.isEmpty {
-                        Image(systemName: "chevron.down").font(.system(size: 3.6 * u, weight: .medium)).foregroundStyle(.white)
-                            .rotationEffect(.degrees(picking ? 180 : 0))
-                    }
+                    Text(Self.salesCount(n)).inter(3.1, track: -0.01).monospacedDigit().foregroundStyle(CardStudio.muted)
+                    Image(systemName: "chevron.down").font(.system(size: 3.2 * u, weight: .semibold)).foregroundStyle(.white)
+                        .rotationEffect(.degrees(picking ? 180 : 0))
+                        .padding(.leading, u)
                 }
-                .padding(.horizontal, 4 * u).padding(.vertical, 3.3 * u)
-                .background(RoundedRectangle(cornerRadius: 3 * u, style: .continuous).fill(Color(hex: 0x191C27)))
+                .padding(.horizontal, 4 * u).padding(.vertical, 3.4 * u)
+                .frame(minHeight: 44)
+                .background(RoundedRectangle(cornerRadius: 3 * u, style: .continuous).fill(CardStudio.field))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Grade: \(tab), \(Self.salesCount(count(e, tab)))")
+            .accessibilityLabel("Grade: \(tab), \(Self.salesCount(n))")
+            .accessibilityHint("Opens the list of grades")
             .overlay(alignment: .topLeading) {
                 if picking {
                     GeometryReader { g in
@@ -357,138 +379,153 @@ extension EbaySalesPanel {
                             .frame(width: 4000, height: 4000)
                             .position(x: g.size.width / 2, y: g.size.height / 2)
                             .onTapGesture { withAnimation(.easeOut(duration: 0.2)) { picking = false } }
-                        gradeMenu(e, labels: labels)
+                            .accessibilityHidden(true)
+                        gradeMenu(e, rows: rows)
                             .frame(width: g.size.width)
-                            .offset(y: g.size.height * 1.15)
+                            .offset(y: g.size.height * 1.1)
                             .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
                     }
                 }
             }
             .zIndex(1)
-            .padding(.top, 4 * u)
 
-            // Median sold | Last sale.
-            HStack(alignment: .top, spacing: 0) {
-                v2Stat("Median sold", stats.median.map { Format.money($0) } ?? "—")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Rectangle().fill(V2.line).frame(width: 1)
-                v2Stat("Last sale" + (stats.lastSold.map { " · \(relative($0))" } ?? ""), stats.lastPrice.map { Format.money($0) } ?? "—")
-                    .padding(.leading, 5 * u)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            // Median sold (purple) and Last sale (cyan).
+            HStack(spacing: 3 * u) {
+                CardMetricTile(style: .purple, label: "Median sold", value: stats?.median.map { Format.money($0) } ?? "—") {
+                    Text(Self.salesCount(n))
+                }
+                CardMetricTile(style: .cyan, label: "Last sale", value: stats?.lastPrice.map { Format.money($0) } ?? "—") {
+                    Text(stats?.lastSold.map { relativeWords($0) } ?? "None in 30 days")
+                }
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, 5 * u)
 
             if sales.isEmpty {
-                Text("No \(tab == Self.ungradedTab ? "ungraded" : tab) sales in the last 30 days.")
-                    .inter(3.4).foregroundStyle(V2.muted).padding(.bottom, 4 * u)
+                Text("No \(tab == Self.ungradedTab ? "ungraded" : tab) sales in the last 30\u{00A0}days.")
+                    .inter(3.55).foregroundStyle(CardStudio.muted).padding(.bottom, 4 * u)
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(sales.prefix(showAll ? sales.count : 6).enumerated()), id: \.offset) { _, s in
-                        Rectangle().fill(V2.line).frame(height: 1)
+                        CardStudio.line.frame(height: 1)
                         V2SaleRow(sale: s)
                     }
                 }
+            }
+            HStack(spacing: 2.5 * u) {
                 if sales.count > 6 {
                     Button { withAnimation(.easeInOut(duration: 0.25)) { showAll.toggle() } } label: {
-                        HStack(spacing: 1.5 * u) {
-                            Text(showAll ? "Show fewer" : "Show all \(sales.count) sales")
-                            if !showAll { Image(systemName: "arrow.right").font(.system(size: 3.4 * u, weight: .bold)) }
-                        }
-                        .inter(3.7, .bold, track: -0.03)
-                        .foregroundStyle(V2.accent)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 3.5 * u)
-                        .contentShape(Rectangle())
+                        Text(showAll ? "Show fewer" : "All \(sales.count) sales\u{00A0}→")
+                            .inter(3.55, .bold).foregroundStyle(CardStudio.link)
+                            .frame(minHeight: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .padding(.bottom, 1.5 * u)
                 }
-            }
-            if let product = store.products[productId] {
-                let grade = tab == Self.ungradedTab ? nil : tab
-                HStack(spacing: 2 * u) {
+                Spacer(minLength: 0)
+                if let product = store.products[productId] {
+                    let grade = tab == Self.ungradedTab ? nil : tab
                     if let sold = Self.soldURL(product, grade: grade) {
-                        Link(destination: sold) { CardButtonLabel(title: "See sold", icon: "arrow.up.right") }.buttonStyle(V2Press())
+                        Link(destination: sold) { smallPill("Sold") }.buttonStyle(V2Press())
+                            .accessibilityLabel("Sold listings on eBay")
                     }
                     if let listings = Self.searchURL(product, grade: grade, sold: false) {
-                        Link(destination: listings) { CardButtonLabel(title: "For sale", icon: "arrow.up.right") }.buttonStyle(V2Press())
+                        Link(destination: listings) { smallPill("For sale") }.buttonStyle(V2Press())
+                            .accessibilityLabel("For sale on eBay")
                     }
                 }
-                .padding(.top, sales.count > 6 ? 0 : 2 * u)
             }
+            .padding(.vertical, 4 * u)
         }
     }
 
-    /// Every grade that has sold: Ungraded first, then each company's grades, highest first;
-    /// the open one lit blue with a check. Scrolls past eight rows.
-    private func gradeMenu(_ e: EbaySales, labels: [String]) -> some View {
-        let rows: [String] = [Self.ungradedTab] + Self.companies(labels).flatMap(\.grades)
-        return ScrollView {
-            VStack(spacing: 0) {
-                ForEach(rows, id: \.self) { l in
-                    let on = l == tab
-                    Button {
-                        Haptics.tap()
-                        showAll = false
-                        withAnimation(.easeOut(duration: 0.2)) { tab = l; picking = false }
-                    } label: {
-                        HStack(spacing: 2 * u) {
-                            Text(l).inter(3.7, track: -0.02).foregroundStyle(.white)
-                            Spacer(minLength: 2 * u)
-                            Text(Self.salesCount(count(e, l))).inter(3.25, track: -0.012).monospacedDigit()
-                                .foregroundStyle(on ? .white : V2.muted)
-                            if on { Image(systemName: "checkmark").font(.system(size: 3.2 * u, weight: .semibold)).foregroundStyle(.white) }
+    private func smallPill(_ title: String) -> some View {
+        Text("\(title)\u{00A0}↗").inter(3.55, .bold).foregroundStyle(.white)
+            .padding(.horizontal, 4 * u).padding(.vertical, 3 * u)
+            .frame(minHeight: 44)
+            .background(Capsule().fill(Color(hex: 0x222228)))
+            .contentShape(Capsule())
+    }
+
+    /// "2 days ago", "Today".
+    private func relativeWords(_ iso: String) -> String {
+        guard let d = ISOTime.plain.date(from: iso) ?? Format.isoDay.date(from: String(iso.prefix(10))) else { return "" }
+        let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: d), to: Calendar.current.startOfDay(for: Date())).day ?? 0
+        switch days {
+        case ..<1: return "Today"
+        case 1: return "Yesterday"
+        default: return "\(days) days ago"
+        }
+    }
+
+    /// Every grade: Ungraded first, then each company's, highest first; the open one lit blue
+    /// with a check. Scrolls past about eight rows.
+    private func gradeMenu(_ e: EbaySales, rows: [String]) -> some View {
+        ScrollViewReader { reader in
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(rows, id: \.self) { l in
+                        let on = l == tab
+                        let n = count(e, l)
+                        Button {
+                            Haptics.tap()
+                            showAll = false
+                            withAnimation(.easeOut(duration: 0.2)) { tab = l; picking = false }
+                        } label: {
+                            HStack(spacing: 2 * u) {
+                                Text(l).inter(3.55, .bold).foregroundStyle(n == 0 && !on ? .white.opacity(0.55) : .white)
+                                Spacer(minLength: 2 * u)
+                                Text(Self.salesCount(n)).inter(3.1, track: -0.01).monospacedDigit()
+                                    .foregroundStyle(on ? .white : CardStudio.muted)
+                                if on { Image(systemName: "checkmark").font(.system(size: 3 * u, weight: .bold)).foregroundStyle(.white) }
+                            }
+                            .padding(3.1 * u)
+                            .frame(minHeight: 44)
+                            .background { if on { RoundedRectangle(cornerRadius: 2 * u, style: .continuous).fill(CardStudio.picked) } }
+                            .contentShape(Rectangle())
                         }
-                        .padding(.horizontal, 3 * u).padding(.vertical, 3.2 * u)
-                        .background { if on { RoundedRectangle(cornerRadius: 2.5 * u, style: .continuous).fill(Color(hex: 0x3543CD)) } }
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
+                        .id(l)
+                        .accessibilityAddTraits(on ? .isSelected : [])
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(on ? .isSelected : [])
                 }
+                .padding(2 * u)
             }
-            .padding(2 * u)
+            .scrollBounceBehavior(.basedOnSize)
+            .onAppear { reader.scrollTo(tab, anchor: .center) }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .frame(maxHeight: min(86 * u, CGFloat(rows.count) * 10.4 * u + 4 * u))
-        .background(RoundedRectangle(cornerRadius: 4 * u, style: .continuous).fill(Color(hex: 0x1B1D2B)))
-        .overlay(RoundedRectangle(cornerRadius: 4 * u, style: .continuous).strokeBorder(Color.white.opacity(0x24 / 255.0), lineWidth: 1))
-        .background(RoundedRectangle(cornerRadius: 4 * u, style: .continuous).fill(Color.black.opacity(0.8)).blur(radius: 7 * u).offset(y: 3 * u))
-    }
-
-    private func v2Stat(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: u) {
-            Text(label).inter(3.25, track: -0.012).foregroundStyle(V2.muted).lineLimit(1).minimumScaleFactor(0.8)
-            Text(value).inter(6, .bold, track: -0.055).monospacedDigit().foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.6)
-        }
+        .frame(maxHeight: 80 * u)
+        .background(RoundedRectangle(cornerRadius: 4 * u, style: .continuous).fill(CardStudio.field))
+        .overlay(RoundedRectangle(cornerRadius: 4 * u, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 4 * u, style: .continuous).fill(Color.black.opacity(0.67)).blur(radius: 5 * u).offset(y: 2 * u))
     }
 }
 
-/// One sold listing on the card page: date, title (condition under it in blue), price, ↗.
+/// One sold listing on the card page: date, title (condition under it in periwinkle), price, ↗.
 private struct V2SaleRow: View {
     var sale: EbaySale
     @Environment(\.v2u) private var u
 
     var body: some View {
         Link(destination: URL(string: sale.url) ?? URL(string: "https://www.ebay.com")!) {
-            HStack(spacing: 2.4 * u) {
-                Text(dateLabel).inter(3, track: -0.01).foregroundStyle(V2.muted).frame(width: 11 * u, alignment: .leading).lineLimit(1)
-                VStack(alignment: .leading, spacing: u) {
-                    Text(sale.title).inter(3.5, track: -0.02).foregroundStyle(.white).lineLimit(1)
+            HStack(spacing: 2.3 * u) {
+                Text(dateLabel).inter(3.1, track: -0.01).foregroundStyle(CardStudio.muted).lineLimit(1).fixedSize()
+                VStack(alignment: .leading, spacing: 0.9 * u) {
+                    Text(sale.title).inter(3.55, track: -0.02).foregroundStyle(.white).lineLimit(1)
                     let note = [sale.condition, sale.bestOffer ? (["Best offer", sale.listPrice.map { "listed \(Format.money($0))" }].compactMap { $0 }.joined(separator: " · ")) : nil].compactMap { $0 }
                     if !note.isEmpty {
-                        Text(note.joined(separator: " · ")).inter(3, track: -0.01).foregroundStyle(Color(hex: 0x96ADFF)).lineLimit(1)
+                        Text(note.joined(separator: " · ")).inter(3.1, track: -0.01).foregroundStyle(CardStudio.link).lineLimit(1)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Text(Format.money(sale.price)).inter(3.7, .bold).monospacedDigit().foregroundStyle(.white)
-                Text("↗").inter(3.7).foregroundStyle(Color(hex: 0x989FB9)).frame(width: 4 * u, alignment: .trailing)
+                Text(Format.money(sale.price)).inter(3.55, .bold).monospacedDigit().foregroundStyle(.white)
+                Text("↗").inter(3.55).foregroundStyle(Color(hex: 0xAAAAAA))
             }
-            .padding(.vertical, 3.4 * u)
+            .padding(.vertical, 3.6 * u)
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("\(dateLabel), \(sale.title), \(Format.money(sale.price)). Opens on eBay")
     }
 
     private var dateLabel: String {

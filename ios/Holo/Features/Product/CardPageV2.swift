@@ -112,12 +112,15 @@ enum CardPalette {
     }
 }
 
-/// The hero's light, in the design's shape (an orange core, a red ring, a deep red wash for
-/// Charizard), built from the card's own hue: the same steps round the colour wheel the design
-/// takes from its orange, so every card gets as rich a light.
+/// The hero's light (the owner's Card Studio design, Dec 2026): a deep navy-to-violet wash, an
+/// electric blue light high on the right (the same on every card), a glow behind the card in the
+/// card's own colour (Charizard orange, Gengar violet, water cards cyan), faint outlined
+/// "threads", and a fade to the page's near-black at the bottom.
 struct CardHeroBackground: View {
-    /// Nil: the Portfolio page's blue.
+    /// The card's hue; nil keeps the glow blue.
     var hue: Double?
+    /// The card's glow is shown (it fades in once its colour is known).
+    var glow = true
 
     private static func hsb(_ h: Double, _ s: Double, _ b: Double) -> Color {
         var x = h.truncatingRemainder(dividingBy: 360)
@@ -127,21 +130,202 @@ struct CardHeroBackground: View {
 
     var body: some View {
         let h: Double = hue ?? 228
-        let core = Self.hsb(h + 27, 0.91, 1)
-        let main = Self.hsb(h, 1, 0.996)
-        let outer = Self.hsb(h - 15, 0.81, 0.565)
-        let deep = Self.hsb(h - 14, 0.97, 0.59)
-        let night = Self.hsb(h - 33, 0.74, 0.19)
+        // Charizard's (#ffab04 core, #ff5000 ring) as steps round the wheel from the card's hue.
+        let light = Self.hsb(h + 21, 0.98, 1)
+        let main = Self.hsb(h, 1, 1)
         ZStack {
-            CSSLinear(angle: 150, stops: [.init(color: night, location: 0), .init(color: deep, location: 0.43), .init(color: V2.bg, location: 0.86)])
-            CSSRadial(rx: 0.7, ry: 0.49, at: UnitPoint(x: 0.56, y: 0.41),
-                      stops: [.init(color: core, location: 0), .init(color: main, location: 0.47),
-                              .init(color: outer, location: 0.78), .init(color: outer.opacity(0), location: 1)])
-            LinearGradient(stops: [.init(color: V2.bg.opacity(0), location: 0.49), .init(color: V2.bg, location: 0.91)],
+            CSSLinear(angle: 155, stops: [hex(0x101231, 0.03), hex(0x261370, 0.40), hex(0x090A0E, 0.89)])
+            CSSRadial(rx: 0.9, ry: 0.8, at: UnitPoint(x: 1.04, y: 0.17),
+                      stops: [hex(0x168CFF, 0), hex(0x293EFF, 0.36), hex(0x293EFF, 0.8, 0)])
+            CSSRadial(rx: 0.6, ry: 0.49, at: UnitPoint(x: 0.48, y: 0.63),
+                      stops: [.init(color: light, location: 0.25), .init(color: main, location: 0.53),
+                              .init(color: main.opacity(0.1), location: 0.85), .init(color: main.opacity(0), location: 0.97)])
+                .opacity(glow ? 1 : 0)
+            CardThreads()
+            LinearGradient(stops: [.init(color: V2.bg.opacity(0), location: 0.69), .init(color: V2.bg, location: 0.99)],
                            startPoint: .top, endPoint: .bottom)
         }
         .drawingGroup()
         .allowsHitTesting(false)
+    }
+}
+
+/// Seventeen faint rounded outlines fanned behind the card, fading out at both ends.
+private struct CardThreads: View {
+    @Environment(\.v2u) private var u
+
+    var body: some View {
+        Canvas { ctx, _ in
+            let w = 84 * u, h = 92 * u
+            let center = CGPoint(x: 31 * u + w / 2, y: 23 * u + h / 2)
+            for i in 0..<17 {
+                var c = ctx
+                c.translateBy(x: center.x, y: center.y)
+                c.rotate(by: .degrees(15 + Double(i) * 3))
+                c.translateBy(x: CGFloat(i) * u, y: 0)
+                let rect = CGRect(x: -w / 2, y: -h / 2, width: w, height: h)
+                c.stroke(Path(roundedRect: rect, cornerRadius: 10 * u, style: .continuous),
+                         with: .color(Color(hex: 0xBAF5FF).opacity(0x41 / 255.0)), lineWidth: 0.27 * u)
+            }
+        }
+        .mask {
+            CSSLinear(angle: 110, stops: [.init(color: .clear, location: 0.48), .init(color: .black.opacity(0xBB / 255.0), location: 0.78),
+                                          .init(color: .clear, location: 0.99)])
+        }
+    }
+}
+
+/// The card page's colours beyond the Portfolio page's (`V2`).
+enum CardStudio {
+    static let actionTop = Color(hex: 0x536DFF)
+    static let actionBottom = Color(hex: 0x3531FC)
+    static let mint = Color(hex: 0x4BE6AB)
+    static let red = Color(hex: 0xFF687D)
+    /// The active tab's underline.
+    static let tab = Color(hex: 0x6981FF)
+    /// A picked range or grade.
+    static let picked = Color(hex: 0x4056FF)
+    static let link = Color(hex: 0xA5B6FF)
+    /// Quiet text: labels beside headings, small lines under figures.
+    static let label = Color(hex: 0xBEBEC9)
+    static let muted = Color(hex: 0xA6A6B0)
+    static let line = Color.white.opacity(0x18 / 255.0)
+    static let field = Color(hex: 0x222227)
+    /// Pale periwinkle cents.
+    static let cents = Color(hex: 0xBEC9FF)
+
+    /// "$1,000" white with ".69" periwinkle.
+    static func price(_ value: Double) -> Text {
+        let s = Format.money(value)
+        guard let dot = s.lastIndex(of: ".") else { return Text(s) }
+        return Text(String(s[..<dot])) + Text(String(s[dot...])).foregroundColor(cents)
+    }
+
+    /// The sign as text as well as colour: "↗ 8.8%", "↘ 5.7%", "0.0%".
+    static func arrowPercent(_ ratio: Double?) -> String {
+        guard let r = ratio, r.isFinite else { return "—" }
+        if abs(r) < 0.0005 { return "0.0%" }
+        return (r > 0 ? "↗\u{2009}" : "↘\u{2009}") + String(format: "%.1f%%", abs(r) * 100)
+    }
+}
+
+/// The blue action pill (Add more): #536dff → #3531fc with a faint light along its top.
+struct CardActionLabel: View {
+    var title: String
+    var icon: String = "plus"
+    @Environment(\.v2u) private var u
+
+    var body: some View {
+        HStack(spacing: 1.6 * u) {
+            Image(systemName: icon).font(.system(size: 3.6 * u, weight: .bold))
+            Text(title).lineLimit(1)
+        }
+        .inter(3.65, .bold)
+        .foregroundStyle(.white)
+        .padding(.horizontal, 4.2 * u)
+        .padding(.vertical, 3.35 * u)
+        .frame(minHeight: 44)
+        .background(CSSLinear(angle: 135, stops: [.init(color: CardStudio.actionTop, location: 0), .init(color: CardStudio.actionBottom, location: 1)]).clipShape(Capsule()))
+        .overlay(Capsule().strokeBorder(LinearGradient(stops: [.init(color: .white.opacity(0x42 / 255.0), location: 0), .init(color: .clear, location: 0.3)],
+                                                       startPoint: .top, endPoint: .bottom), lineWidth: 1))
+        .contentShape(Capsule())
+    }
+}
+
+/// A section heading with a quiet note on the right ("Price history · Past 3 months").
+struct CardTitleRow<Trailing: View>: View {
+    var title: String
+    @ViewBuilder var trailing: () -> Trailing
+    @Environment(\.v2u) private var u
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 2 * u) {
+            Text(title).inter(5.6, .bold, track: -0.05).foregroundStyle(.white).lineLimit(1)
+            Spacer(minLength: 2 * u)
+            trailing()
+        }
+        .padding(.bottom, 4 * u)
+    }
+}
+
+/// A heading after a hairline: Purchase history, Similar cards.
+struct CardBreakTitle: View {
+    var title: String
+    @Environment(\.v2u) private var u
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardStudio.line.frame(height: 1)
+            Text(title).inter(5.6, .bold, track: -0.05).foregroundStyle(.white)
+                .padding(.top, 6 * u)
+                .accessibilityAddTraits(.isHeader)
+        }
+        .padding(.top, 7 * u)
+        .padding(.bottom, 4 * u)
+    }
+}
+
+/// One of the vivid figure tiles (purple or cyan): a label at the top, the figure and a line
+/// under it at the bottom, fine rings in the corner.
+struct CardMetricTile<Aux: View>: View {
+    enum Style { case purple, cyan }
+    var style: Style
+    var label: String
+    var value: String
+    @ViewBuilder var aux: () -> Aux
+    @Environment(\.v2u) private var u
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 4 * u, style: .continuous)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(label).inter(3.45, track: -0.01).foregroundStyle(.white).lineLimit(1)
+            Spacer(minLength: 3 * u)
+            Text(value).inter(6.1, .bold, track: -0.065).monospacedDigit().foregroundStyle(.white)
+                .lineLimit(1).minimumScaleFactor(0.55)
+            aux()
+                .inter(3.15, track: -0.01).foregroundStyle(.white.opacity(0.87))
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .padding(.top, 0.7 * u)
+        }
+        .padding(4 * u)
+        .frame(maxWidth: .infinity, minHeight: 28 * u, alignment: .leading)
+        .background {
+            ZStack {
+                switch style {
+                case .purple:
+                    CSSRadial(rx: 1.3, ry: 1.41, at: UnitPoint(x: 0.92, y: 0),
+                              stops: [hex(0xB556FF, 0), hex(0x6A19FA, 0.44), hex(0x300974, 1)])
+                        .background(Color(hex: 0x300974))
+                case .cyan:
+                    CSSRadial(rx: 1.41, ry: 1.41, at: UnitPoint(x: 1, y: 0),
+                              stops: [hex(0x00EDCA, 0), hex(0x007BCD, 0.53), hex(0x092B92, 1)])
+                        .background(Color(hex: 0x092B92))
+                }
+                CardTileRings()
+            }
+            .clipShape(shape)
+            .allowsHitTesting(false)
+        }
+        .overlay(shape.strokeBorder(LinearGradient(stops: [.init(color: .white.opacity(0x36 / 255.0), location: 0), .init(color: .clear, location: 0.25)],
+                                                   startPoint: .top, endPoint: .bottom), lineWidth: 1).allowsHitTesting(false))
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// Fine rings round the tile's bottom-right corner, fading in from the left.
+private struct CardTileRings: View {
+    var body: some View {
+        Canvas { ctx, size in
+            let c = CGPoint(x: size.width * 1.2, y: size.height * 1.4)
+            let rx = size.width * 0.9, ry = size.height * 1.4
+            var k = 0.0745
+            while k < 1.2 {
+                let r = CGRect(x: c.x - rx * k, y: c.y - ry * k, width: rx * k * 2, height: ry * k * 2)
+                ctx.stroke(Path(ellipseIn: r), with: .color(.white.opacity(0.27)), lineWidth: 0.6)
+                k += 0.11
+            }
+        }
+        .mask { CSSLinear(angle: 110, stops: [.init(color: .clear, location: 0.3), .init(color: .black, location: 1)]) }
     }
 }
 
@@ -229,10 +413,43 @@ struct CardButtonLabel: View {
     }
 }
 
-// MARK: - Your position
+// MARK: - Sign pills
 
-/// How your copies are doing, straight on the page: the total, the gain or loss, three columns,
-/// and the copies with their lots underneath (each opens Your copy).
+/// A change as a pill, with its arrow or sign in the text too. Solid: mint (or pink) with dark
+/// text, like the design's 24h and chart pills. Tinted: a faint wash behind coloured text.
+struct CardSignPill: View {
+    var ratio: Double?
+    var solid = true
+    var size: CGFloat = 3.4
+    @Environment(\.v2u) private var u
+
+    var body: some View {
+        let tone = V2Pill.tone(ratio)
+        let (fg, bg): (Color, Color) = {
+            switch (tone, solid) {
+            case (.up, true): return (Color(hex: 0x03241B), Color(hex: 0x47F4AF))
+            case (.down, true): return (Color(hex: 0x2A0710), CardStudio.red)
+            case (.flat, true): return (Color(hex: 0xDADBE1), Color.white.opacity(0.14))
+            case (.up, false): return (CardStudio.mint, Color(hex: 0x40FFB3).opacity(0x1A / 255.0))
+            case (.down, false): return (CardStudio.red, Color(hex: 0xFF4164).opacity(0x1F / 255.0))
+            case (.flat, false): return (Color(hex: 0xDADBE1), Color.white.opacity(0.1))
+            }
+        }()
+        Text(solid ? CardStudio.arrowPercent(ratio) : cardPercent(ratio))
+            .inter(size, .bold, track: -0.025)
+            .monospacedDigit()
+            .foregroundStyle(fg)
+            .lineLimit(1).fixedSize()
+            .padding(.horizontal, 1.8 * u).padding(.vertical, 0.9 * u)
+            .background(Capsule().fill(bg))
+    }
+}
+
+// MARK: - My cards
+
+/// The My cards tab: Your position (the total with periwinkle cents, the gain or loss, a purple
+/// Total paid tile and a cyan Average cost tile whose copies each open Your copy). The purchase
+/// history and the rest follow it on the page.
 struct CardPosition: View {
     var product: Product?
     var owned: [HoldingView]
@@ -251,108 +468,86 @@ struct CardPosition: View {
         let realized = owned.reduce(0) { $0 + $1.realizedGain }
         let lots = owned.reduce(0) { $0 + $1.lots.count }
         let kind = HoldingCategory.of(product, copies: owned)
-        let down = gain < -0.004
-        CardBlock(top: 7) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline) {
-                    CardHeading(title: "Your position")
-                    Spacer(minLength: 8)
-                    Button { more() } label: {
-                        HStack(spacing: 3 * u) {
-                            Text(kind.rawValue)
-                            Text("•••").tracking(0.1 * 3.5 * u)
-                        }
-                        .inter(3.5, .bold, track: 0)
-                        .foregroundStyle(Color(hex: 0xB7BCCC))
-                        .contentShape(Rectangle())
+        let tone = V2Pill.tone(ratio)
+        VStack(alignment: .leading, spacing: 0) {
+            CardTitleRow(title: "Your position") {
+                Button { more() } label: {
+                    HStack(spacing: 3 * u) {
+                        Text(kind.rawValue)
+                        Text("•••").tracking(0.25 * u)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Your copies")
-                    .actionsSheet(isPresented: $picking, title: "Your copies") { [owned.map { h in
-                        SheetAction(title: "\(Int(h.quantity)) × \(label(h))", icon: "square.on.square") { open(h) }
-                    }] }
+                    .inter(3.35, track: -0.01)
+                    .foregroundStyle(CardStudio.label)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
-                // The total, counting up.
-                V2Counter(value: value, delay: 0.1) { Text(Format.money($0)) }
-                    .inter(9, .bold, track: -0.065)
-                    .monospacedDigit()
-                    .foregroundStyle(.white)
-                    .lineLimit(1).minimumScaleFactor(0.6)
-                    .padding(.top, 5 * u)
-                    .padding(.bottom, u)
-                // The gain or loss, its share and "Unrealized".
+                .buttonStyle(.plain)
+                .accessibilityLabel("Your copies")
+                .actionsSheet(isPresented: $picking, title: "Your copies") { [owned.map { h in
+                    SheetAction(title: "\(Self.count(h.quantity)) × \(label(h))", icon: "square.on.square") { open(h) }
+                }] }
+            }
+            .padding(.bottom, -4 * u)
+            // The total, counting up, with periwinkle cents.
+            V2Counter(value: value, delay: 0.1) { CardStudio.price($0) }
+                .inter(9, .bold, track: -0.08)
+                .monospacedDigit()
+                .foregroundStyle(.white)
+                .lineLimit(1).minimumScaleFactor(0.5)
+                .padding(.top, 0.8 * u)
+                .accessibilityLabel("Worth \(Format.money(value))")
+            // The gain or loss, its share and "Unrealized".
+            Group {
                 if pricedCost > 0 {
-                    HStack(spacing: 2 * u) {
-                        Text(cardSignedMoney(gain)).inter(4.2, .bold).monospacedDigit()
-                            .foregroundStyle(down ? Color(hex: 0xFF6D8E) : (abs(gain) < 0.005 ? .white : V2.up))
-                        Text(cardPercent(ratio))
-                            .inter(3, .bold, track: -0.02).monospacedDigit()
-                            .foregroundStyle(down ? Color(hex: 0xFF6D8E) : V2.up)
-                            .padding(.horizontal, 1.6 * u).padding(.vertical, 0.85 * u)
-                            .background(RoundedRectangle(cornerRadius: 1.5 * u, style: .continuous)
-                                .fill(down ? Color(hex: 0xFF5572).opacity(0x1C / 255.0) : Color(hex: 0x79FFCE).opacity(0x18 / 255.0)))
-                        Text("Unrealized").inter(3.25, track: -0.012).foregroundStyle(V2.muted)
+                    HStack(spacing: 2.4 * u) {
+                        Text(cardSignedMoney(gain)).inter(4, .bold).monospacedDigit()
+                            .foregroundStyle(tone == .down ? CardStudio.red : (tone == .up ? CardStudio.mint : .white))
+                        CardSignPill(ratio: ratio, solid: false)
+                        Text("Unrealized").inter(3.3, track: -0.01).foregroundStyle(Color(hex: 0xA8ACBE))
                     }
                 } else {
-                    Text("No cost recorded").inter(3.25, track: -0.012).foregroundStyle(V2.muted)
+                    Text("No cost recorded").inter(3.3, track: -0.01).foregroundStyle(Color(hex: 0xA8ACBE))
                 }
-                // Owned | Total paid | Avg. cost.
-                HStack(alignment: .top, spacing: 0) {
-                    column("Owned", qty == 1 ? "1 copy" : "\(Self.count(qty)) copies")
-                    Spacer(minLength: 2 * u)
-                    divider
-                    column("Total paid", Format.money(cost)).padding(.leading, 4 * u)
-                    Spacer(minLength: 2 * u)
-                    divider
-                    column("Avg. cost", Format.money(qty > 0 ? cost / qty : nil)).padding(.leading, 4 * u)
+            }
+            .padding(.top, 1.4 * u)
+            // Total paid (purple) and Average cost (cyan), each copy under it opening Your copy.
+            HStack(spacing: 3 * u) {
+                CardMetricTile(style: .purple, label: "Total paid", value: Format.money(cost)) {
+                    Text(lots == 1 ? "1 open lot" : "\(lots) open lots")
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 6 * u)
-                // Each copy (opens Your copy), and the open lots.
-                HStack(alignment: .firstTextBaseline, spacing: 2 * u) {
+                CardMetricTile(style: .cyan, label: "Average cost", value: Format.money(qty > 0 ? cost / qty : nil)) {
                     HStack(spacing: 0) {
                         ForEach(Array(owned.enumerated()), id: \.element.id) { i, h in
                             if i > 0 { Text(" · ") }
                             Button { open(h) } label: {
-                                Text("\(Int(h.quantity)) × \(label(h))").contentShape(Rectangle())
+                                Text("\(Self.count(h.quantity)) × \(label(h))").contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("copy-row")
+                            .accessibilityLabel("\(Self.count(h.quantity)) \(label(h)), open your copy")
                         }
                     }
-                    .lineLimit(1).minimumScaleFactor(0.75)
-                    Spacer(minLength: 2 * u)
-                    Text(lots == 1 ? "1 open lot" : "\(lots) open lots").lineLimit(1)
                 }
-                .inter(3.25, track: -0.012)
-                .foregroundStyle(V2.muted)
-                .padding(.top, 5 * u)
-                if abs(realized) >= 0.005 {
-                    HStack {
-                        Text("Realized from sales")
-                        Spacer()
-                        Text(cardSignedMoney(realized)).monospacedDigit().foregroundStyle(realized < 0 ? Color(hex: 0xFF6D8E) : V2.up)
-                    }
-                    .inter(3.25, track: -0.012)
-                    .foregroundStyle(V2.muted)
-                    .padding(.top, 2 * u)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 6 * u)
+            if abs(realized) >= 0.005 {
+                HStack {
+                    Text("Realized from sales")
+                    Spacer()
+                    Text(cardSignedMoney(realized)).monospacedDigit().fontWeight(.bold)
+                        .foregroundStyle(realized < 0 ? CardStudio.red : CardStudio.mint)
                 }
+                .inter(3.4, track: -0.01)
+                .foregroundStyle(CardStudio.label)
+                .padding(.top, 4 * u)
             }
         }
     }
 
-    private var divider: some View { Rectangle().fill(V2.line).frame(width: 1) }
-
     private func label(_ h: HoldingView) -> String { h.label ?? (product?.isSealed == true ? "Sealed" : "Near Mint") }
 
-    private static func count(_ q: Double) -> String { q.rounded() == q ? String(Int(q)) : q.formatted() }
-
-    private func column(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 1.5 * u) {
-            Text(title).inter(3.25, track: -0.012).foregroundStyle(V2.muted)
-            Text(value).inter(4.5, .bold).monospacedDigit().foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.6)
-        }
-    }
+    static func count(_ q: Double) -> String { q.rounded() == q ? String(Int(q)) : q.formatted() }
 
     /// One copy: Your copy straight away; several: pick one.
     private func more() {
@@ -478,6 +673,10 @@ struct CardPriceHistory: View {
     var productId: String
     var printing: String?
     var owned: [HoldingView]
+    /// The card's TCGplayer page (printing + Near Mint), for the link under the chart.
+    var tcgplayer: URL? = nil
+    /// "TCG API · Updated 22h ago".
+    var freshness: String = ""
     @Environment(CollectionStore.self) private var store
     @Environment(\.v2u) private var u
     @State private var range = Pro.shared.unlocked ? 90 : Pro.freeHistoryDays
@@ -516,51 +715,71 @@ struct CardPriceHistory: View {
         let points = memo.points(all, range: range)
         let buys: [CardBuy] = purchases(since: points.first?.date)
         let shown = nearest(points)
-        CardBlock(glow: true) {
-            VStack(alignment: .leading, spacing: 0) {
-                CardHeading(title: "Market price history")
-                period(points, shown: shown).padding(.top, 2 * u)
-                if points.count > 1 {
-                    plot(points, buys: buys, shown: shown)
-                        .padding(.top, 5 * u)
-                    dates(points).padding(.top, 2 * u)
-                } else {
-                    empty.padding(.top, 5 * u)
-                }
-                chips.padding(.top, 5 * u)
-                HStack {
-                    if !buys.isEmpty {
-                        Text("●\u{00A0}\u{00A0}Your purchases").inter(3, .bold, track: -0.02).foregroundStyle(.white)
-                    }
-                    Spacer(minLength: 2 * u)
-                    Text("\(all.count) observation\(all.count == 1 ? "" : "s") · Drag to explore")
-                        .inter(3, track: -0.02).foregroundStyle(Color(hex: 0xAAAEBD)).lineLimit(1).minimumScaleFactor(0.8)
-                }
-                .padding(.top, 4 * u)
+        VStack(alignment: .leading, spacing: 0) {
+            CardTitleRow(title: "Price history") {
+                Text(shown.map { $0.day.formatted(date: .abbreviated, time: .omitted) } ?? Self.rangeName(range))
+                    .inter(3.35, track: -0.01).foregroundStyle(shown != nil ? .white : CardStudio.label)
+                    .lineLimit(1)
             }
+            period(points, shown: shown)
+            if points.count > 1 {
+                plot(points, buys: buys, shown: shown)
+                    .padding(.top, 7 * u)
+                dates(points).padding(.top, 2 * u)
+            } else {
+                empty.padding(.top, 5 * u)
+            }
+            chips.padding(.vertical, 5 * u)
+            HStack {
+                if !buys.isEmpty {
+                    Text("●\u{00A0}\u{00A0}Your purchases").inter(3, track: -0.02).foregroundStyle(Color(hex: 0xEEEEEE))
+                }
+                Spacer(minLength: 2 * u)
+                Text("\(all.count) daily observation\(all.count == 1 ? "" : "s")")
+                    .inter(3, track: -0.02).foregroundStyle(CardStudio.muted).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            HStack {
+                if let tcgplayer {
+                    Link(destination: tcgplayer) {
+                        Text("TCGplayer\u{00A0}↗").inter(3.55, .bold).foregroundStyle(CardStudio.link)
+                            .frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("View on TCGplayer")
+                }
+                Spacer(minLength: 2 * u)
+                Text(freshness).inter(3.1, track: -0.01).foregroundStyle(CardStudio.muted)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .padding(.top, 2 * u)
         }
         .proPaywall($paywall)
     }
 
-    /// "+$80.71  +8.8%  since Sep 19, 2026" (or the day under your finger).
+    private static func rangeName(_ days: Int) -> String {
+        switch days {
+        case 30: return "Past month"
+        case 90: return "Past 3 months"
+        case 365: return "Past year"
+        default: return "All time"
+        }
+    }
+
+    /// "+$80.71  ↗ 8.8%" over the range (or to the day under your finger).
     @ViewBuilder private func period(_ points: [CardDay], shown: CardDay?) -> some View {
         if let first = points.first, let last = shown ?? points.last, points.count > 1 {
             let diff = last.price - first.price
             let ratio: Double? = first.price > 0 ? diff / first.price : nil
             let tone = V2Pill.tone(ratio)
-            HStack(spacing: 1.8 * u) {
+            HStack(spacing: 2 * u) {
                 Text(cardSignedMoney(diff))
-                    .inter(6.6, .bold, track: -0.055).monospacedDigit()
-                    .foregroundStyle(tone == .down ? V2.down : (tone == .up ? V2.up : .white))
+                    .inter(6.8, .bold, track: -0.055).monospacedDigit()
+                    .foregroundStyle(tone == .down ? CardStudio.red : (tone == .up ? CardStudio.mint : .white))
                     .lineLimit(1).minimumScaleFactor(0.7)
-                V2Pill(text: cardPercent(ratio), tone: tone, size: 3.5, padH: 2, padV: 1, radius: nil)
-                Text(shown != nil ? "on \(last.day.formatted(date: .abbreviated, time: .omitted))" : "since \(first.day.formatted(date: .abbreviated, time: .omitted))")
-                    .inter(3.25, track: -0.012).foregroundStyle(shown != nil ? .white : V2.muted)
-                    .lineLimit(1).minimumScaleFactor(0.8)
+                CardSignPill(ratio: ratio)
             }
         } else {
             Text(points.first.map { "\(Format.money($0.price)) · one day of history" } ?? "No history yet")
-                .inter(3.25, track: -0.012).foregroundStyle(V2.muted)
+                .inter(3.4, track: -0.012).foregroundStyle(CardStudio.muted)
         }
     }
 
@@ -574,12 +793,12 @@ struct CardPriceHistory: View {
                 ForEach(Array(scale.ticks.enumerated()), id: \.offset) { i, t in
                     let y: CGFloat = g.size.height * scale.y(t)
                     Path { p in p.move(to: CGPoint(x: 0, y: y)); p.addLine(to: CGPoint(x: g.size.width, y: y)) }
-                        .stroke(Color.white.opacity(0x1F / 255.0), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                        .stroke(Color.white.opacity(0x24 / 255.0), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
                         .v2Grow(delay: 0.06 * Double(i), duration: 0.9)
-                    Text(scale.label(t)).font(.inter(2.8 * u)).foregroundStyle(Color(hex: 0xB3B5C5))
+                    Text(scale.label(t)).font(.inter(2.8 * u)).foregroundStyle(CardStudio.muted)
                         .fixedSize()
-                        .frame(width: g.size.width - u, alignment: .trailing)
-                        .position(x: (g.size.width - u) / 2, y: y - 4.5 * u + 1.7 * u)
+                        .frame(width: g.size.width, alignment: .trailing)
+                        .position(x: g.size.width / 2, y: y - 2.3 * u)
                 }
             }
             // The line draws in from the left (again on each range), then rests.
@@ -598,10 +817,10 @@ struct CardPriceHistory: View {
                     Text(Format.money(shown.price))
                         .inter(3.2, .bold).monospacedDigit().foregroundStyle(.white).fixedSize()
                         .padding(.horizontal, 2.1 * u).padding(.vertical, 1.3 * u)
-                        .background(RoundedRectangle(cornerRadius: 1.6 * u, style: .continuous).fill(Color(hex: 0x3853FA)))
+                        .background(RoundedRectangle(cornerRadius: 1.6 * u, style: .continuous).fill(CardStudio.picked))
                         .position(x: min(max(px, 10 * u), g.size.width - 10 * u), y: max(py - 6 * u, 2 * u))
                 } else if let last = points.last {
-                    CardEndDot(pulse: true)
+                    CardEndDot(pulse: false)
                         .position(x: g.size.width, y: scale.y(last.price) * g.size.height)
                         .v2Arrive(delay: 1.2, dy: 0, scale: 0.2, response: 0.45, damping: 0.55)
                 }
@@ -616,7 +835,7 @@ struct CardPriceHistory: View {
                 .sensoryFeedback(.selection, trigger: shown?.id)
         }
         .frame(height: 46 * u)
-        .padding(.trailing, u)
+        .padding(.trailing, 1.2 * u)
     }
 
     private func dates(_ points: [CardDay]) -> some View {
@@ -628,7 +847,7 @@ struct CardPriceHistory: View {
         return HStack {
             ForEach(Array(labels.enumerated()), id: \.offset) { i, label in
                 if i > 0 { Spacer(minLength: 0) }
-                Text(label).font(.inter(2.9 * u)).foregroundStyle(V2.muted)
+                Text(label).inter(3, track: -0.02).foregroundStyle(CardStudio.muted)
             }
         }
     }
@@ -662,8 +881,8 @@ struct CardPriceHistory: View {
         .overlay(RoundedRectangle(cornerRadius: 4 * u, style: .continuous).strokeBorder(V2.line, style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
     }
 
-    /// 1M · 3M · 1Y · All: the picked one lit blue (it slides between them). Free sees a month;
-    /// the others open the Pro page (a small lock on them).
+    /// 1M · 3M · 1Y · All in a dark track, the picked one filled blue (it slides between them).
+    /// Free sees a month; the others open the Pro page (a small lock on them).
     private var chips: some View {
         HStack(spacing: 0) {
             ForEach(Array(Self.ranges.enumerated()), id: \.element.0) { i, r in
@@ -678,22 +897,24 @@ struct CardPriceHistory: View {
                         Text(r.1)
                         if locked { Image(systemName: "lock.fill").font(.system(size: 2.4 * u, weight: .bold)) }
                     }
-                    .inter(3.3, .bold)
-                    .foregroundStyle(on ? .white : Color(hex: 0xB7B2C3))
+                    .inter(3.5, .bold)
+                    .foregroundStyle(on ? .white : Color(hex: 0xBEBEC5))
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 2.2 * u)
+                    .padding(.vertical, 2.3 * u)
+                    .frame(minHeight: 40)
                     .background {
-                        if on { Capsule().fill(Color(hex: 0x4054FF)).matchedGeometryEffect(id: "pill", in: chipSpace) }
+                        if on { Capsule().fill(CardStudio.picked).matchedGeometryEffect(id: "pill", in: chipSpace) }
                     }
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel(locked ? "\(r.1), Pro" : r.1)
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(1.2 * u)
-        .background(Capsule().fill(Color(hex: 0x14151D)))
+        .padding(u)
+        .background(Capsule().fill(Color(hex: 0x1C1C21)))
         .sensoryFeedback(.selection, trigger: range)
     }
 }
@@ -737,39 +958,34 @@ private struct CardLine: View, Equatable, Animatable {
             area.addLine(to: CGPoint(x: last.x, y: size.height))
             area.addLine(to: CGPoint(x: first.x, y: size.height))
             area.closeSubpath()
-            let color = Color(hex: 0x647DFF)
-            ctx.fill(area, with: .linearGradient(Gradient(colors: [color.opacity(0.19), color.opacity(0)]),
+            let fill = Color(hex: 0x425CFF)
+            ctx.fill(area, with: .linearGradient(Gradient(colors: [fill.opacity(0xAA / 255.0), fill.opacity(0)]),
                                                  startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
-            ctx.stroke(line, with: .color(Color(hex: 0x526FFF)), style: StrokeStyle(lineWidth: 3.4, lineCap: .round, lineJoin: .round))
-            ctx.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
+            ctx.stroke(line, with: .color(Color(hex: 0x6483FF)), style: StrokeStyle(lineWidth: size.width * 0.0063, lineCap: .round, lineJoin: .round))
             // Your purchases, white dots ringed in the page's dark, once the line has reached them.
             let r: CGFloat = size.width * 0.0125
             for b in buys {
                 let fx = CGFloat(b.day.timeIntervalSince(x0) / span)
                 let c = CGPoint(x: fx * size.width, y: scale.y(b.price) * size.height)
                 guard c.x <= cut + 0.5 else { continue }
-                let ring = r + size.width * 0.006
-                ctx.fill(Path(ellipseIn: CGRect(x: c.x - ring, y: c.y - ring, width: ring * 2, height: ring * 2)), with: .color(Color(hex: 0x0A0D28)))
+                let ring = r + size.width * 0.0056
+                ctx.fill(Path(ellipseIn: CGRect(x: c.x - ring, y: c.y - ring, width: ring * 2, height: ring * 2)), with: .color(Color(hex: 0x121215)))
                 ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)), with: .color(.white))
             }
         }
     }
 }
 
-/// The lit dot at the line's end: white, a blue ring, a faint wider ring and a glow.
+/// The lit dot at the line's end: white, a blue ring and a faint wider ring.
 private struct CardEndDot: View {
     var pulse: Bool
     @Environment(\.v2u) private var u
 
     var body: some View {
-        let d = 2 * u
+        let d = 2.45 * u
         ZStack {
-            if pulse {
-                V2Pulse(color: Color(hex: 0x537BFF), size: d + 2 * u, reach: 2.8).frame(width: d + 2 * u, height: d + 2 * u)
-            }
-            Circle().fill(Color(hex: 0x486AFF)).frame(width: d * 3, height: d * 3).blur(radius: 2.5 * u)
-            Circle().fill(Color(hex: 0x537BFF).opacity(0x38 / 255.0)).frame(width: d + 4.8 * u, height: d + 4.8 * u)
-            Circle().fill(Color(hex: 0x3655FF)).frame(width: d + 2 * u, height: d + 2 * u)
+            Circle().fill(Color(hex: 0x4569FF).opacity(0x33 / 255.0)).frame(width: d + 4.6 * u, height: d + 4.6 * u)
+            Circle().fill(Color(hex: 0x4569FF)).frame(width: d + 1.6 * u, height: d + 1.6 * u)
             Circle().fill(.white).frame(width: d, height: d)
         }
         .frame(width: d, height: d)
@@ -793,25 +1009,26 @@ struct CardPurchaseRow: View {
         let when = Format.isoDay.date(from: entry.date)?.formatted(.dateTime.month(.abbreviated).day().year()) ?? entry.date
         let what = [sale ? "Sold \(qty) " + (qty == 1 ? "copy" : "copies") : (qty == 1 ? "1 copy" : "\(qty) copies"),
                     entry.source, edited ? "Edited" : nil].compactMap { $0 }.joined(separator: " · ")
-        HStack(spacing: 3.6 * u) {
+        HStack(spacing: 3.5 * u) {
             art.frame(width: 10 * u)
-            VStack(alignment: .leading, spacing: u) {
-                Text(when).inter(4.25, .bold).foregroundStyle(.white).lineLimit(1)
-                Text(what).inter(3.35, track: -0.012).foregroundStyle(V2.muted).lineLimit(1)
+            VStack(alignment: .leading, spacing: 0.8 * u) {
+                Text(when).inter(3.9, .bold).foregroundStyle(.white).lineLimit(1)
+                Text(what).inter(3.1, track: -0.01).foregroundStyle(CardStudio.muted).lineLimit(1)
             }
             Spacer(minLength: 2 * u)
             Text((sale ? "+" : "") + Format.money(sale ? entry.saleProceeds : entry.acquisitionCost))
-                .inter(4, .bold).monospacedDigit().foregroundStyle(.white).lineLimit(1)
+                .inter(3.9, .bold).monospacedDigit().foregroundStyle(.white).lineLimit(1)
             Menu {
                 Button { onEdit() } label: { Label("Edit", systemImage: "pencil") }
                 Button(role: .destructive) { onDelete() } label: { Label("Delete", systemImage: "trash") }
             } label: {
-                Text("•••").inter(3.35, .bold, track: 0.1).foregroundStyle(V2.muted)
-                    .frame(width: 8 * u, height: 10 * u).contentShape(Rectangle())
+                Text("•••").inter(3.1, .bold, track: 0.1).foregroundStyle(CardStudio.muted)
+                    .frame(width: 9 * u, height: 44).contentShape(Rectangle())
             }
             .accessibilityLabel("Entry actions")
         }
-        .padding(.vertical, 3.5 * u)
+        .padding(.vertical, 2.4 * u)
+        .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder private var art: some View {
@@ -822,5 +1039,102 @@ struct CardPurchaseRow: View {
             ProductImage(product: product, cornerRadius: 0.5 * u, caption: false)
                 .aspectRatio(650.0 / 900.0, contentMode: .fit)
         }
+    }
+}
+
+// MARK: - Tabs
+
+/// The card page's three views.
+enum CardTab: String, CaseIterable, Identifiable {
+    case market, owned, sales
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .market: return "Market"
+        case .owned: return "My cards"
+        case .sales: return "eBay sales"
+        }
+    }
+
+    /// The tab a screenshot run opens on (`-HoloCardTab owned|sales`), else Market.
+    static var launch: CardTab {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-HoloCardTab"), args.indices.contains(i + 1) else { return .market }
+        return CardTab(rawValue: args[i + 1]) ?? .market
+    }
+}
+
+/// Market · My cards (with how many you own) · eBay sales over a hairline; the active one
+/// white with a blue underline that slides to it.
+struct CardTabs: View {
+    @Binding var tab: CardTab
+    var owned: Int
+    @Environment(\.v2u) private var u
+    @Namespace private var space
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(CardTab.allCases.enumerated()), id: \.element) { i, t in
+                if i > 0 { Spacer(minLength: 2 * u) }
+                item(t)
+            }
+        }
+        .background(alignment: .bottom) { CardStudio.line.frame(height: 1) }
+        .sensoryFeedback(.selection, trigger: tab)
+    }
+
+    private func item(_ t: CardTab) -> some View {
+        let on = t == tab
+        return Button {
+            guard t != tab else { return }
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { tab = t }
+        } label: {
+            HStack(spacing: 1.5 * u) {
+                Text(t.title).inter(3.95, .bold, track: -0.035)
+                if t == .owned, owned > 0 {
+                    Text("\(owned)")
+                        .inter(2.85, .bold, track: 0)
+                        .padding(.horizontal, 1.25 * u).padding(.vertical, 0.4 * u)
+                        .background(RoundedRectangle(cornerRadius: 1.1 * u, style: .continuous).fill(Color.white.opacity(0x18 / 255.0)))
+                }
+            }
+            .foregroundStyle(on ? .white : Color(hex: 0xA3A3AC))
+            .padding(.top, 3 * u).padding(.bottom, 3.8 * u)
+            .frame(minHeight: 44)
+            .overlay(alignment: .bottom) {
+                if on {
+                    Capsule().fill(CardStudio.tab)
+                        .frame(height: 0.8 * u)
+                        .offset(y: 0.35 * u)
+                        .matchedGeometryEffect(id: "underline", in: space)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("card-tab-\(t.rawValue)")
+        .accessibilityLabel(t == .owned && owned > 0 ? "My cards, \(owned)" : t.title)
+        .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
+    }
+}
+
+/// The four-point sparkle before the rarity: white, aqua, pink and gold.
+struct FinishStar: View {
+    var body: some View {
+        CSSLinear(angle: 125, stops: [.init(color: .white, location: 0), .init(color: Color(hex: 0x7AFFFF), location: 0.33),
+                                      .init(color: Color(hex: 0xFFCCFF), location: 0.66), .init(color: Color(hex: 0xFFE370), location: 1)])
+            .clipShape(FourPointStar())
+            .accessibilityHidden(true)
+    }
+}
+
+private struct FourPointStar: Shape {
+    func path(in r: CGRect) -> Path {
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + r.width * x, y: r.minY + r.height * y) }
+        var path = Path()
+        path.addLines([p(0.5, 0), p(0.62, 0.36), p(1, 0.5), p(0.62, 0.62), p(0.5, 1), p(0.38, 0.62), p(0, 0.5), p(0.38, 0.36)])
+        path.closeSubpath()
+        return path
     }
 }

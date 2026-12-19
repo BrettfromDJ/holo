@@ -18,6 +18,10 @@ final class ScreenshotTests: XCTestCase {
     func testCollectionFilters() { capture("collection-filters", args: ["-HoloTab", "collection", "-HoloFilters"], pages: 1) }
     func testCollectionSingles() { capture("collection-singles", args: ["-HoloTab", "collection", "-HoloCategory", "singles"], pages: 2) }
     func testCardPage() { capture("card-single", args: ["-HoloProduct", "sample:umbreon-vmax-alt"], pages: 4) }
+    /// The card page's My cards and eBay sales tabs, and the grade picker open.
+    func testCardPageOwned() { capture("card-owned", args: ["-HoloProduct", "sample:umbreon-vmax-alt", "-HoloCardTab", "owned"], pages: 3) }
+    func testCardPageSales() { capture("card-sales", args: ["-HoloProduct", "sample:umbreon-vmax-alt", "-HoloCardTab", "sales"], pages: 3) }
+    func testCardPageGrades() { capture("card-grades", args: ["-HoloProduct", "sample:umbreon-vmax-alt", "-HoloCardTab", "sales", "-HoloGradeMenu"], pages: 2) }
     func testSealedPage() { capture("card-sealed", args: ["-HoloProduct", "sample:es-bb"], pages: 3) }
     /// Leave Portfolio for another tab and come back: pictures and animations should all be there.
     func testReturnToHome() {
