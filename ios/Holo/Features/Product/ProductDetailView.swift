@@ -501,20 +501,36 @@ struct ProductDetailView: View {
         return short.isEmpty ? name : short
     }
 
+    /// "Umbreon VMAX (Alternate Full Art)" → ("Umbreon VMAX", "(Alternate Full Art)").
+    static func nameParts(_ name: String) -> (main: String, rest: String?) {
+        guard let r = name.range(of: " ("), r.lowerBound > name.startIndex else { return (name, nil) }
+        return (String(name[..<r.lowerBound]), String(name[name.index(after: r.lowerBound)...]))
+    }
+
     /// The name centred, then "✦ Holo Rare · Holofoil".
     private var nameBlock: some View {
         let u = unit
         let rarity = product?.rarity.flatMap { $0.isEmpty ? nil : $0 } ?? (product?.isSealed == true ? "Sealed" : nil)
         return VStack(spacing: 0) {
-            Text(shownName)
-                .inter(11.6, .bold, track: -0.075)
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
-                .lineLimit(2).minimumScaleFactor(0.6)
-                .lineSpacing(-1.5 * u)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 3 * u)
-                .accessibilityAddTraits(.isHeader)
+            // The name always on one line, shrinking to fit; a bracketed part
+            // ("(Alternate Full Art)") goes on a second line, smaller.
+            let parts = Self.nameParts(shownName)
+            VStack(spacing: 0.4 * u) {
+                Text(parts.main)
+                    .inter(11.6, .bold, track: -0.075)
+                    .lineLimit(1).minimumScaleFactor(0.3)
+                if let rest = parts.rest {
+                    Text(rest)
+                        .inter(6, .bold, track: -0.05)
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                        .opacity(0.9)
+                }
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 3 * u)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
             if rarity != nil || printing != nil {
                 HStack(spacing: 2 * u) {
                     FinishStar().frame(width: 3.4 * u, height: 3.4 * u)
@@ -607,14 +623,12 @@ struct ProductDetailView: View {
                     .foregroundStyle(CardStudio.muted)
                     .padding(.top, 1.5 * u)
             }
+            // Three equal columns, a hairline at the start of the second and third.
             HStack(spacing: 0) {
                 change("24h", price?.change24hPct ?? histChange(1), pill: true)
-                Spacer(minLength: 2 * u)
-                changeDivider
-                change("7d", price?.change7dPct ?? histChange(7), pill: false)
-                Spacer(minLength: 2 * u)
-                changeDivider
-                change("30d", price?.change30dPct ?? histChange(30), pill: false)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                changeColumn(change("7d", price?.change7dPct ?? histChange(7), pill: false))
+                changeColumn(change("30d", price?.change30dPct ?? histChange(30), pill: false))
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 3.5 * u)
@@ -622,8 +636,13 @@ struct ProductDetailView: View {
         .padding(.top, 1 * u)
     }
 
-    private var changeDivider: some View {
-        CardStudio.line.frame(width: 1).padding(.trailing, 4.6 * unit)
+    private func changeColumn(_ content: some View) -> some View {
+        HStack(spacing: 0) {
+            CardStudio.line.frame(width: 1).padding(.trailing, 4.6 * unit)
+            content
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Tabs

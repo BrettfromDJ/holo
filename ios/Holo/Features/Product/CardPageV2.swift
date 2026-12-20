@@ -122,6 +122,13 @@ struct CardHeroBackground: View {
     /// The card's glow is shown (it fades in once its colour is known).
     var glow = true
 
+    /// (location, strength) from 0.32 out to the edge on a smooth ease-out curve, so no edge shows.
+    private static let falloff: [(Double, Double)] = (1...10).map { i in
+        let t = Double(i) / 10
+        let x = 1 - t
+        return (0.32 + 0.68 * t, x * x * (3 - 2 * x))
+    }
+
     private static func hsb(_ h: Double, _ s: Double, _ b: Double) -> Color {
         var x = h.truncatingRemainder(dividingBy: 360)
         if x < 0 { x += 360 }
@@ -137,9 +144,10 @@ struct CardHeroBackground: View {
             CSSLinear(angle: 155, stops: [hex(0x101231, 0.03), hex(0x261370, 0.40), hex(0x090A0E, 0.89)])
             CSSRadial(rx: 0.9, ry: 0.8, at: UnitPoint(x: 1.04, y: 0.17),
                       stops: [hex(0x168CFF, 0), hex(0x293EFF, 0.36), hex(0x293EFF, 0.8, 0)])
-            CSSRadial(rx: 0.6, ry: 0.49, at: UnitPoint(x: 0.48, y: 0.63),
-                      stops: [.init(color: light, location: 0.25), .init(color: main, location: 0.53),
-                              .init(color: main.opacity(0.1), location: 0.85), .init(color: main.opacity(0), location: 0.97)])
+            // A wider glow that eases out gradually (it ended in a hard ring).
+            CSSRadial(rx: 0.72, ry: 0.6, at: UnitPoint(x: 0.48, y: 0.63),
+                      stops: [.init(color: light.opacity(0.85), location: 0.12), .init(color: main.opacity(0.8), location: 0.32)]
+                        + Self.falloff.map { .init(color: main.opacity(0.8 * $0.1), location: $0.0) })
                 .opacity(glow ? 1 : 0)
             CardThreads()
             LinearGradient(stops: [.init(color: V2.bg.opacity(0), location: 0.69), .init(color: V2.bg, location: 0.99)],
