@@ -579,7 +579,7 @@ struct ProductDetailView: View {
                             .frame(maxWidth: .infinity, minHeight: 38)
                             .background {
                                 if on {
-                                    Capsule().fill(CardStudio.picked)
+                                    SculptedCapsule(top: Color(hex: 0x5A6EFF), bottom: CardStudio.picked, shadow: CardStudio.picked, depth: 0.6)
                                         .matchedGeometryEffect(id: "printing-pill", in: printingSpace)
                                 }
                             }
@@ -590,7 +590,7 @@ struct ProductDetailView: View {
                 }
             }
             .padding(0.9 * u)
-            .background(Capsule().fill(Color(hex: 0x1C1C21)))
+            .background(SunkenCapsule())
             .sensoryFeedback(.selection, trigger: printing)
             .padding(.horizontal, 5.5 * u)
             .padding(.top, 5 * u)

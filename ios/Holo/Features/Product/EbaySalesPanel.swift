@@ -436,7 +436,7 @@ extension EbaySalesPanel {
             .lineLimit(1).fixedSize()
             .padding(.horizontal, 4 * u).padding(.vertical, 3 * u)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(Capsule().fill(Color(hex: 0x222228)))
+            .background(SculptedCapsule(top: Color(hex: 0x30303A), bottom: Color(hex: 0x1B1B21), depth: 0.7))
             .contentShape(Capsule())
     }
 

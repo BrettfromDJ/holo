@@ -237,10 +237,61 @@ struct CardActionLabel: View {
         .padding(.horizontal, 4.2 * u)
         .padding(.vertical, 3.35 * u)
         .frame(minHeight: 44)
-        .background(CSSLinear(angle: 135, stops: [.init(color: CardStudio.actionTop, location: 0), .init(color: CardStudio.actionBottom, location: 1)]).clipShape(Capsule()))
-        .overlay(Capsule().strokeBorder(LinearGradient(stops: [.init(color: .white.opacity(0x42 / 255.0), location: 0), .init(color: .clear, location: 0.3)],
-                                                       startPoint: .top, endPoint: .bottom), lineWidth: 1))
+        .shadow(color: .black.opacity(0.28), radius: 0, y: 1)
+        .background(SculptedCapsule(top: CardStudio.actionTop, bottom: CardStudio.actionBottom, shadow: CardStudio.actionBottom))
         .contentShape(Capsule())
+    }
+}
+
+/// A raised, sculpted capsule (the owner's "more sculpted and 3D"): lit from above, a glossy
+/// top, a darker underside, a bright top rim fading to a dark bottom rim, and a soft drop shadow
+/// on a plain shape (never over glass).
+struct SculptedCapsule: View {
+    var top: Color
+    var bottom: Color
+    var shadow: Color = .black
+    /// Smaller pills get a smaller shadow.
+    var depth: CGFloat = 1
+
+    var body: some View {
+        ZStack {
+            Capsule().fill(LinearGradient(colors: [top, bottom], startPoint: .top, endPoint: .bottom))
+            // Gloss across the top half.
+            Capsule().fill(LinearGradient(stops: [.init(color: .white.opacity(0.24), location: 0),
+                                                  .init(color: .white.opacity(0.06), location: 0.45),
+                                                  .init(color: .clear, location: 0.55)],
+                                          startPoint: .top, endPoint: .bottom))
+                .padding(1)
+            // A darker underside.
+            Capsule().fill(LinearGradient(stops: [.init(color: .clear, location: 0.55),
+                                                  .init(color: .black.opacity(0.22), location: 1)],
+                                          startPoint: .top, endPoint: .bottom))
+            // Rim: bright on top, dark underneath.
+            Capsule().strokeBorder(LinearGradient(stops: [.init(color: .white.opacity(0.5), location: 0),
+                                                          .init(color: .white.opacity(0.08), location: 0.5),
+                                                          .init(color: .black.opacity(0.35), location: 1)],
+                                                  startPoint: .top, endPoint: .bottom), lineWidth: 1)
+        }
+        .background(
+            Capsule().fill(shadow.opacity(0.45))
+                .blur(radius: 5 * depth).offset(y: 3 * depth)
+        )
+    }
+}
+
+/// The track a sculpted pill sits in: pressed into the page (dark at the top edge, a faint
+/// light lip at the bottom).
+struct SunkenCapsule: View {
+    var fill: Color = Color(hex: 0x1C1C21)
+
+    var body: some View {
+        ZStack {
+            Capsule().fill(LinearGradient(colors: [fill.opacity(0.75), fill], startPoint: .top, endPoint: .bottom))
+            Capsule().strokeBorder(LinearGradient(stops: [.init(color: .black.opacity(0.6), location: 0),
+                                                          .init(color: .clear, location: 0.5),
+                                                          .init(color: .white.opacity(0.1), location: 1)],
+                                                  startPoint: .top, endPoint: .bottom), lineWidth: 1)
+        }
     }
 }
 
@@ -904,7 +955,7 @@ struct CardPriceHistory: View {
                     .padding(.vertical, 2.3 * u)
                     .frame(minHeight: 40)
                     .background {
-                        if on { Capsule().fill(CardStudio.picked).matchedGeometryEffect(id: "pill", in: chipSpace) }
+                        if on { SculptedCapsule(top: Color(hex: 0x5A6EFF), bottom: CardStudio.picked, shadow: CardStudio.picked, depth: 0.6).matchedGeometryEffect(id: "pill", in: chipSpace) }
                     }
                     .contentShape(Capsule())
                 }
@@ -915,7 +966,7 @@ struct CardPriceHistory: View {
             }
         }
         .padding(u)
-        .background(Capsule().fill(Color(hex: 0x1C1C21)))
+        .background(SunkenCapsule())
         .sensoryFeedback(.selection, trigger: range)
     }
 }
@@ -1075,12 +1126,14 @@ struct CardTabs: View {
     @Namespace private var space
 
     var body: some View {
+        // A sunken track, the tab you're on a raised pill that slides (the owner's "sculpted").
         HStack(spacing: 0) {
             ForEach(Array(CardTab.allCases.enumerated()), id: \.element) { i, t in
                 item(t)
             }
         }
-        .background(alignment: .bottom) { CardStudio.line.frame(height: 1) }
+        .padding(0.9 * u)
+        .background(SunkenCapsule())
         .sensoryFeedback(.selection, trigger: tab)
     }
 
@@ -1100,14 +1153,12 @@ struct CardTabs: View {
                 }
             }
             .foregroundStyle(on ? .white : Color(hex: 0xA3A3AC))
-            .padding(.top, 3 * u).padding(.bottom, 3.8 * u)
-            // A third of the row each, the underline spanning its third.
+            .padding(.vertical, 2.6 * u)
+            // A third of the row each.
             .frame(maxWidth: .infinity, minHeight: 44)
-            .overlay(alignment: .bottom) {
+            .background {
                 if on {
-                    Capsule().fill(CardStudio.tab)
-                        .frame(height: 0.8 * u)
-                        .offset(y: 0.35 * u)
+                    SculptedCapsule(top: Color(hex: 0x5A6EFF), bottom: CardStudio.picked, shadow: CardStudio.picked, depth: 0.6)
                         .matchedGeometryEffect(id: "underline", in: space)
                 }
             }
