@@ -62,6 +62,7 @@ struct ProductDetailView: View {
     @State private var hueKnown = false
     /// Scrolled past the hero: a dark backdrop fades in behind the bar so text never runs under it.
     @State private var scrolled = false
+    @Namespace private var printingSpace
     /// Market, My cards or eBay sales.
     @State private var tab = CardTab.launch
     /// The tabs have reached the bar: a copy stays pinned under it.
@@ -564,25 +565,34 @@ struct ProductDetailView: View {
     @ViewBuilder private var printingChips: some View {
         let u = unit
         if printings.count > 1 {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 2 * u) {
-                    ForEach(printings, id: \.self) { p in
-                        let on = p == printing
-                        Button { selectPrinting(p) } label: {
-                            Text(p).inter(3.3, .bold, track: -0.02)
-                                .foregroundStyle(on ? .white : Color(hex: 0xC9C9D3))
-                                .padding(.horizontal, 3.6 * u).padding(.vertical, 2 * u)
-                                .frame(minHeight: 36)
-                                .background(Capsule().fill(on ? CardStudio.picked : Color.white.opacity(0x17 / 255.0)))
-                                .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(on ? .isSelected : [])
+            // A segmented tab: one dark track, the picked printing a blue pill that slides.
+            HStack(spacing: 0) {
+                ForEach(printings, id: \.self) { p in
+                    let on = p == printing
+                    Button {
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { selectPrinting(p) }
+                    } label: {
+                        Text(p).inter(3.3, .bold, track: -0.02)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                            .foregroundStyle(on ? .white : Color(hex: 0xBEBEC5))
+                            .padding(.horizontal, 3 * u)
+                            .frame(maxWidth: .infinity, minHeight: 38)
+                            .background {
+                                if on {
+                                    Capsule().fill(CardStudio.picked)
+                                        .matchedGeometryEffect(id: "printing-pill", in: printingSpace)
+                                }
+                            }
+                            .contentShape(Capsule())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
                 }
-                .padding(.horizontal, 5.5 * u)
-                .frame(minWidth: 100 * u)
             }
+            .padding(0.9 * u)
+            .background(Capsule().fill(Color(hex: 0x1C1C21)))
+            .sensoryFeedback(.selection, trigger: printing)
+            .padding(.horizontal, 5.5 * u)
             .padding(.top, 5 * u)
         }
     }
