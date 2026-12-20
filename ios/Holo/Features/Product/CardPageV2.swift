@@ -731,13 +731,8 @@ struct CardPriceHistory: View {
                 empty.padding(.top, 5 * u)
             }
             chips.padding(.vertical, 5 * u)
-            HStack {
-                if !buys.isEmpty {
-                    Text("●\u{00A0}\u{00A0}Your purchases").inter(3, track: -0.02).foregroundStyle(Color(hex: 0xEEEEEE))
-                }
-                Spacer(minLength: 2 * u)
-                Text("\(all.count) daily observation\(all.count == 1 ? "" : "s")")
-                    .inter(3, track: -0.02).foregroundStyle(CardStudio.muted).lineLimit(1).minimumScaleFactor(0.8)
+            if !buys.isEmpty {
+                Text("●\u{00A0}\u{00A0}Your purchases").inter(3, track: -0.02).foregroundStyle(Color(hex: 0xEEEEEE))
             }
             HStack {
                 if let tcgplayer {
