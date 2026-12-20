@@ -80,8 +80,11 @@ struct ProductDetailView: View {
     private var printings: [String] {
         var list = product?.printings ?? []
         for h in owned { if let p = h.identity.printing, !list.contains(p) { list.append(p) } }
-        // Unlimited first, then 1st Edition.
-        return Editions.ordered(list)
+        // Shown 1st Edition first (the owner's call); the page still opens on the everyday
+        // printing (`printing` uses Editions.ordered, Unlimited first).
+        let ordered = Editions.ordered(list)
+        let first = ordered.filter { $0.range(of: "1st edition", options: .caseInsensitive) != nil }
+        return first + ordered.filter { !first.contains($0) }
     }
     private var price: Price? { store.marketPrice(productId, printing: printing) }
     /// The price history, oldest first.
