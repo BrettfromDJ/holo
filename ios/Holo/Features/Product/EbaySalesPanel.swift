@@ -407,22 +407,14 @@ extension EbaySalesPanel {
                     .inter(3.55).foregroundStyle(CardStudio.muted).padding(.bottom, 4 * u)
             } else {
                 VStack(spacing: 0) {
-                    ForEach(Array(sales.prefix(showAll ? sales.count : 6).enumerated()), id: \.offset) { _, s in
+                    ForEach(Array(sales.enumerated()), id: \.offset) { _, s in
                         CardStudio.line.frame(height: 1)
                         V2SaleRow(sale: s)
                     }
                 }
             }
+            // Sold and For sale, half the row each (every sale is listed above, no "All N sales").
             HStack(spacing: 2.5 * u) {
-                if sales.count > 6 {
-                    Button { withAnimation(.easeInOut(duration: 0.25)) { showAll.toggle() } } label: {
-                        Text(showAll ? "Show fewer" : "All \(sales.count) sales\u{00A0}→")
-                            .inter(3.55, .bold).foregroundStyle(CardStudio.link)
-                            .frame(minHeight: 44).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-                Spacer(minLength: 0)
                 if let product = store.products[productId] {
                     let grade = tab == Self.ungradedTab ? nil : tab
                     if let sold = Self.soldURL(product, grade: grade) {
@@ -443,7 +435,7 @@ extension EbaySalesPanel {
         Text("\(title)\u{00A0}↗").inter(3.55, .bold).foregroundStyle(.white)
             .lineLimit(1).fixedSize()
             .padding(.horizontal, 4 * u).padding(.vertical, 3 * u)
-            .frame(minHeight: 44)
+            .frame(maxWidth: .infinity, minHeight: 44)
             .background(Capsule().fill(Color(hex: 0x222228)))
             .contentShape(Capsule())
     }
