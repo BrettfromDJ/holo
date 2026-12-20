@@ -731,9 +731,6 @@ struct CardPriceHistory: View {
                 empty.padding(.top, 5 * u)
             }
             chips.padding(.vertical, 5 * u)
-            if !buys.isEmpty {
-                Text("●\u{00A0}\u{00A0}Your purchases").inter(3, track: -0.02).foregroundStyle(Color(hex: 0xEEEEEE))
-            }
             HStack {
                 if let tcgplayer {
                     Link(destination: tcgplayer) {
@@ -1072,7 +1069,6 @@ struct CardTabs: View {
     var body: some View {
         HStack(spacing: 0) {
             ForEach(Array(CardTab.allCases.enumerated()), id: \.element) { i, t in
-                if i > 0 { Spacer(minLength: 2 * u) }
                 item(t)
             }
         }
@@ -1097,7 +1093,8 @@ struct CardTabs: View {
             }
             .foregroundStyle(on ? .white : Color(hex: 0xA3A3AC))
             .padding(.top, 3 * u).padding(.bottom, 3.8 * u)
-            .frame(minHeight: 44)
+            // A third of the row each, the underline spanning its third.
+            .frame(maxWidth: .infinity, minHeight: 44)
             .overlay(alignment: .bottom) {
                 if on {
                     Capsule().fill(CardStudio.tab)
