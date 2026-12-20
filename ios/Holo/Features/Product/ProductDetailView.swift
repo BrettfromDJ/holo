@@ -142,17 +142,19 @@ struct ProductDetailView: View {
         // Behind the bar once scrolled: the page's dark, solid through the title, then a short
         // fade; once the tabs reach the bar, they pin under it on the same dark.
         .overlay(alignment: .top) {
+            // A soft backdrop, not a hard dark band: solid under the status bar, then easing out
+            // well below the bar's buttons (solid under the tabs once they pin).
             VStack(spacing: 0) {
-                V2.bg.frame(height: topInset)
                 if pinned {
+                    V2.bg.frame(height: topInset)
                     CardTabs(tab: $tab, owned: Int(ownedCount))
                         .padding(.horizontal, 5.5 * u)
                         .padding(.top, 0.5 * u)
                         .background(V2.bg)
+                    Self.softFade.frame(height: 14 * u).allowsHitTesting(false)
+                } else {
+                    Self.softFade.frame(height: topInset + 22 * u).allowsHitTesting(false)
                 }
-                LinearGradient(colors: [V2.bg, V2.bg.opacity(0)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 6 * u)
-                    .allowsHitTesting(false)
             }
             .opacity(scrolled || pinned ? 1 : 0)
             .allowsHitTesting(pinned)
@@ -502,6 +504,13 @@ struct ProductDetailView: View {
     }
 
     /// "Umbreon VMAX (Alternate Full Art)" → ("Umbreon VMAX", "(Alternate Full Art)").
+    /// The page colour easing to clear (smoothstep), so the edge never shows.
+    static let softFade = LinearGradient(stops: (0...12).map { i in
+        let t = Double(i) / 12
+        let x = 1 - t
+        return .init(color: V2.bg.opacity(min(1, 1.25 * x * x * (3 - 2 * x))), location: t)
+    }, startPoint: .top, endPoint: .bottom)
+
     static func nameParts(_ name: String) -> (main: String, rest: String?) {
         guard let r = name.range(of: " ("), r.lowerBound > name.startIndex else { return (name, nil) }
         return (String(name[..<r.lowerBound]), String(name[name.index(after: r.lowerBound)...]))
